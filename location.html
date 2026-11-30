@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 위치 좌표</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #6b7385;
+    --accent: #2f6fed; --accent-text: #ffffff; --border: #e2e5ec; --error: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1c2029; --text: #e8ebf2; --muted: #98a0b3;
+      --accent: #5b8cff; --accent-text: #0b0e14; --border: #2c3240; --error: #ff6b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  main {
+    width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px 24px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.4rem; }
+  .sub { margin: 0 0 24px; color: var(--muted); font-size: .92rem; }
+  .row { display: flex; justify-content: space-between; align-items: baseline;
+         padding: 14px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+  .row:last-of-type { border-bottom: none; }
+  .label { color: var(--muted); font-size: .9rem; }
+  .value { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+           font-size: 1.25rem; font-variant-numeric: tabular-nums; word-break: break-all; text-align: right; }
+  .small { font-size: .95rem; }
+  .actions { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+  button, a.btn {
+    flex: 1 1 auto; border: 1px solid var(--border); background: transparent; color: var(--text);
+    padding: 12px 14px; border-radius: 10px; font-size: .95rem; cursor: pointer;
+    text-align: center; text-decoration: none; font-family: inherit;
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { margin-top: 16px; font-size: .9rem; color: var(--muted); min-height: 1.2em; }
+  #status.error { color: var(--error); }
+  label.watch { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: .9rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>내 위치 좌표</h1>
+  <p class="sub">현재 위치를 10진법(Decimal Degrees)으로 표시합니다.</p>
+
+  <div class="row"><span class="label">위도 (Latitude)</span><span class="value" id="lat">—</span></div>
+  <div class="row"><span class="label">경도 (Longitude)</span><span class="value" id="lng">—</span></div>
+  <div class="row"><span class="label">정확도</span><span class="value small" id="acc">—</span></div>
+  <div class="row"><span class="label">측정 시각</span><span class="value small" id="time">—</span></div>
+
+  <div class="actions">
+    <button class="primary" id="locate">내 위치 가져오기</button>
+    <button id="copy" disabled>복사</button>
+    <a class="btn" id="map" href="#" target="_blank" rel="noopener" hidden>지도에서 보기</a>
+  </div>
+  <label class="watch"><input type="checkbox" id="watch"> 실시간으로 계속 업데이트</label>
+  <div id="status"></div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $('status');
+  let coordsText = '';
+  let watchId = null;
+
+  function setStatus(msg, isError = false) {
+    statusEl.textContent = msg;
+    statusEl.className = isError ? 'error' : '';
+  }
+
+  function show(pos) {
+    const { latitude, longitude, accuracy } = pos.coords;
+    const lat = latitude.toFixed(6);
+    const lng = longitude.toFixed(6);
+    $('lat').textContent = lat;
+    $('lng').textContent = lng;
+    $('acc').textContent = '±' + Math.round(accuracy) + ' m';
+    $('time').textContent = new Date(pos.timestamp).toLocaleTimeString('ko-KR');
+    coordsText = lat + ', ' + lng;
+    $('copy').disabled = false;
+    const map = $('map');
+    map.href = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+    map.hidden = false;
+    setStatus('위치를 가져왔습니다.');
+  }
+
+  function fail(err) {
+    const msgs = {
+      1: '위치 권한이 거부되었습니다. 브라우저 설정에서 위치 접근을 허용해 주세요.',
+      2: '위치를 확인할 수 없습니다. GPS나 네트워크 상태를 확인해 주세요.',
+      3: '위치 요청 시간이 초과되었습니다. 다시 시도해 주세요.'
+    };
+    setStatus(msgs[err.code] || ('오류: ' + err.message), true);
+  }
+
+  const opts = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
+
+  $('locate').addEventListener('click', () => {
+    if (!('geolocation' in navigator)) return setStatus('이 브라우저는 위치 기능을 지원하지 않습니다.', true);
+    if (!window.isSecureContext) return setStatus('위치 기능은 HTTPS 또는 localhost에서만 동작합니다.', true);
+    setStatus('위치를 찾는 중…');
+    navigator.geolocation.getCurrentPosition(show, fail, opts);
+  });
+
+  $('watch').addEventListener('change', (e) => {
+    if (e.target.checked) {
+      if (!('geolocation' in navigator)) return;
+      setStatus('실시간 추적 중…');
+      watchId = navigator.geolocation.watchPosition(show, fail, opts);
+    } else if (watchId !== null) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      setStatus('실시간 추적을 멈췄습니다.');
+    }
+  });
+
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(coordsText);
+      setStatus('복사됨: ' + coordsText);
+    } catch {
+      setStatus('복사에 실패했습니다. 직접 선택해서 복사해 주세요.', true);
+    }
+  });
+</script>
+</body>
+</html>
