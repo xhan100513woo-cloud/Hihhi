@@ -6,6 +6,7 @@
  * - /채팅      : 내 채팅 횟수
  * - /채팅순위  : 채팅 많은 순서 TOP 10
  * - /방확인    : 봇이 인식한 방 이름 확인
+ * - /좌표      : 내 위치 10진법 좌표 링크 (디스코드 봇 서버의 /kloc 페이지)
  *
  * 저장 위치: SAVE_PATH (봇을 재컴파일하거나 폰을 꺼도 유지됨)
  */
@@ -17,6 +18,9 @@ var SAVE_INTERVAL = 60000;    // 또는 마지막 저장 후 60초가 지나면 
 // 카톡 알림에서 방 이름 대신 보낸 사람 이름이 들어오는 경우가 있어요.
 // 그럴 땐 방을 구분할 수 없으니 아래 이름 하나로 모아서 셉니다.
 var DEFAULT_ROOM = "우리방";
+
+// 디스코드 봇이 돌아가는 Railway 주소 (Settings → Networking 의 도메인)
+var LOC_URL = "https://여기에-레일웨이-주소/kloc";
 
 var data = load();            // { 방이름: { 보낸사람: 횟수 } }
 migrate();
@@ -92,6 +96,15 @@ function response(room, msg, sender, isGroupChat, replier, imageDB, packageName)
 
   if (cmd == "/방확인") {
     replier.reply("알림 방이름: " + rawRoom + "\n집계 방: " + room + "\n보낸사람: " + sender + "\n단톡방: " + isGroupChat);
+    return;
+  }
+
+  if (cmd == "/좌표") {
+    replier.reply(
+      "📍 " + sender + "님, 아래 링크를 열고 위치를 허용하면\n" +
+      "10진법 좌표가 나와요. [카톡방에 보내기]로 공유하세요!\n\n" +
+      LOC_URL + "?n=" + encodeURIComponent(sender)
+    );
     return;
   }
 

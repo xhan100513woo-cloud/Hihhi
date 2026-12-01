@@ -74,11 +74,7 @@ function postMessage(info, c) {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
-/** 위치 페이지 HTML */
-function pageHtml(token, info) {
-  const valid = !!info;
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>내 위치</title><style>
+const PAGE_STYLE = `<style>
 :root{--bg:#f4f5f8;--card:#fff;--text:#1d2330;--muted:#6b7280;--accent:#5865f2;--line:#e3e6ec}
 @media (prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1d2129;--text:#e7e9ee;--muted:#9aa1ad;--line:#2c313b}}
 body{margin:0;padding:16px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
@@ -88,7 +84,13 @@ h1{font-size:1.3rem;margin:0 0 8px}p{color:var(--muted);margin:6px 0}
 button,a.btn{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:12px;border:0;border-radius:10px;font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
 .primary{background:var(--accent);color:#fff}.sub{background:var(--line);color:var(--text)}
 button:disabled{opacity:.6}.hide{display:none}
-</style></head><body><div class="card">
+</style>`;
+
+/** 위치 페이지 HTML */
+function pageHtml(token, info) {
+  const valid = !!info;
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 위치</title>${PAGE_STYLE}</head><body><div class="card">
 <h1>📍 내 위치 좌표</h1>
 ${valid ? `<p><b>${esc(info.displayName)}</b> 님 전용 링크예요.</p>
 <button id="get" class="primary">내 위치 가져오기</button>
@@ -116,8 +118,46 @@ const j=await r.json();$("msg").textContent=j.ok?"✅ 디스코드에 보냈어�
 </div></body></html>`;
 }
 
+
 /**
- * 웹 서버: GET /loc?t= (페이지), POST /api/loc (좌표 보내기), GET / (상태 확인)
+ * 카카오톡(메신저봇R)용 위치 페이지: GET /kloc?n=닉네임
+ * 카톡 봇은 답장을 받을 길이 없으므로, 좌표를 복사하거나 공유하기로 카톡방에 보내게 한다.
+ */
+function kakaoPageHtml(name) {
+  const who = String(name || "").slice(0, 40);
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 위치</title>${PAGE_STYLE}<style>.primary{background:#fee500;color:#191919}</style></head><body><div class="card">
+<h1>📍 내 위치 좌표</h1>
+${who ? `<p><b>${esc(who)}</b> 님의 위치를 10진법 좌표로 보여 드려요.</p>` : `<p>내 위치를 10진법 좌표로 보여 드려요.</p>`}
+<button id="get" class="primary">내 위치 가져오기</button>
+<div id="out" class="hide">
+  <div class="coord" id="coord"></div><p id="acc"></p>
+  <button id="share" class="primary">카톡방에 보내기</button>
+  <button id="copy" class="sub">좌표 복사</button>
+  <a id="map" class="btn sub" target="_blank" rel="noopener">지도에서 보기</a>
+  <p>위치는 이 휴대폰에서만 확인되고 서버에 저장되지 않아요.</p>
+</div>
+<p id="msg"></p>
+<script>
+const N=${JSON.stringify(who)};let C=null;const $=id=>document.getElementById(id);
+const text=()=>"📍 "+(N?N+" 님의 위치":"내 위치")+"\\n"+C.lat+", "+C.lng;
+$("get").onclick=()=>{if(!navigator.geolocation){$("msg").textContent="이 브라우저는 위치 기능을 지원하지 않아요.";return}
+$("get").disabled=true;$("msg").textContent="위치를 가져오는 중…";
+navigator.geolocation.getCurrentPosition(p=>{C={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)};
+$("coord").textContent=C.lat+", "+C.lng;$("acc").textContent="정확도 약 "+C.acc+"m";$("map").href="https://www.google.com/maps?q="+C.lat+","+C.lng;
+$("out").classList.remove("hide");$("msg").textContent="";$("get").disabled=false;$("get").textContent="다시 가져오기";
+if(!navigator.share)$("share").classList.add("hide")},
+e=>{$("get").disabled=false;$("msg").textContent=e.code===1?"위치 권한이 거부됐어요. 브라우저 설정에서 위치를 허용해 주세요.":"위치를 가져오지 못했어요. 다시 시도해 주세요."},
+{enableHighAccuracy:true,timeout:15000,maximumAge:0})};
+const copy=async()=>{try{await navigator.clipboard.writeText(C.lat+", "+C.lng);$("msg").textContent="복사했어요! 카톡방에 붙여넣어 주세요."}catch{$("msg").textContent="좌표를 길게 눌러 직접 복사해 주세요."}};
+$("copy").onclick=copy;
+$("share").onclick=async()=>{try{await navigator.share({text:text()})}catch(e){if(e&&e.name!=="AbortError")copy()}};
+</script>
+</div></body></html>`;
+}
+
+/**
+ * 웹 서버: GET /kloc?n= (카톡용 페이지), GET /loc?t= (페이지), POST /api/loc (좌표 보내기), GET / (상태 확인)
  * onPost(info, coords) 는 디스코드 채널에 게시하는 함수
  */
 function startServer(port, onPost) {
@@ -127,6 +167,9 @@ function startServer(port, onPost) {
     if (req.method === "GET" && url.pathname === "/loc") {
       const t = url.searchParams.get("t") || "";
       return send(200, "text/html; charset=utf-8", pageHtml(t, peekToken(t)));
+    }
+    if (req.method === "GET" && url.pathname === "/kloc") {
+      return send(200, "text/html; charset=utf-8", kakaoPageHtml(url.searchParams.get("n")));
     }
     if (req.method === "POST" && url.pathname === "/api/loc") {
       let body = "";
@@ -152,5 +195,5 @@ function startServer(port, onPost) {
 
 module.exports = {
   isLocationCommand, createToken, peekToken, takeToken, cleanCoords,
-  promptMessage, linkMessage, noDomainMessage, postMessage, pageHtml, startServer, TOKEN_TTL_MS,
+  promptMessage, linkMessage, noDomainMessage, postMessage, pageHtml, kakaoPageHtml, startServer, TOKEN_TTL_MS,
 };
