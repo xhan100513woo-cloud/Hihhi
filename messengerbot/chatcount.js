@@ -19,8 +19,8 @@ var SAVE_INTERVAL = 60000;    // 또는 마지막 저장 후 60초가 지나면 
 // 그럴 땐 방을 구분할 수 없으니 아래 이름 하나로 모아서 셉니다.
 var DEFAULT_ROOM = "우리방";
 
-// 디스코드 봇이 돌아가는 Railway 주소 (Settings → Networking 의 도메인)
-var LOC_URL = "https://hihhi-production.up.railway.app/kloc";
+// 좌표 페이지 주소 (Railway → Settings → Networking 의 도메인 + /kloc)
+var LOC_ADDR = "hihhi-production.up.railway.app/kloc";
 
 var data = load();            // { 방이름: { 보낸사람: 횟수 } }
 migrate();
@@ -108,7 +108,7 @@ function response(room, msg, sender, isGroupChat, replier, imageDB, packageName)
       "2. 크롬(인터넷) 주소창에 붙여넣기\n" +
       "3. [내 위치 가져오기] → 위치 허용\n" +
       "4. [카톡방에 보내기] 로 좌표 공유\n\n" +
-      LOC_URL.replace(/^https?:\/\//, "")
+      LOC_ADDR
     );
     return;
   }
