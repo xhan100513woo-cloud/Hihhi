@@ -100,10 +100,15 @@ function response(room, msg, sender, isGroupChat, replier, imageDB, packageName)
   }
 
   if (cmd == "/좌표") {
+    // 이 방은 관리자 외 링크 열람이 막혀 있어서, 주소를 복사해 브라우저에 붙여넣게 안내
     replier.reply(
-      "📍 " + sender + "님, 아래 링크를 열고 위치를 허용하면\n" +
-      "10진법 좌표가 나와요. [카톡방에 보내기]로 공유하세요!\n\n" +
-      LOC_URL + "?n=" + encodeURIComponent(sender)
+      "📍 내 위치 좌표 보는 법\n" +
+      "━━━━━━━━━━━━\n" +
+      "1. 아래 주소를 길게 눌러 복사\n" +
+      "2. 크롬(인터넷) 주소창에 붙여넣기\n" +
+      "3. [내 위치 가져오기] → 위치 허용\n" +
+      "4. [카톡방에 보내기] 로 좌표 공유\n\n" +
+      LOC_URL.replace(/^https?:\/\//, "")
     );
     return;
   }
