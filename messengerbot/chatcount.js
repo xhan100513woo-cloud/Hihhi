@@ -7,7 +7,6 @@
  * - /채팅순위  : 채팅 많은 순서 TOP 10
  * - /방확인    : 봇이 인식한 방 이름 확인
  * - /좌표      : 내 위치 10진법 좌표 링크 (Railway 서버의 /kloc 페이지)
- * - 5시간마다 AD_TEXT(오픈채팅 링크) 자동 게시
  *
  * 저장 위치: SAVE_PATH (봇을 재컴파일하거나 폰을 꺼도 유지됨)
  */
@@ -22,12 +21,6 @@ var DEFAULT_ROOM = "우리방";
 
 // 좌표 페이지 주소 (Railway → Settings → Networking 의 도메인 + /kloc)
 var LOC_ADDR = "hihhi-production.up.railway.app/kloc";
-
-// 5시간마다 올릴 글
-var AD_TEXT = "https://open.kakao.com/o/pj2Ch1Ei";
-var AD_EVERY = 5 * 60 * 60 * 1000;   // 5시간
-var AD_PATH = "/sdcard/msgbot/adtime.json";
-var adTime = loadAdTime();           // { 방이름: 마지막으로 올린 시각 }
 
 var data = load();            // { 방이름: { 보낸사람: 횟수 } }
 migrate();
@@ -76,35 +69,6 @@ function roomKey(room, sender, isGroupChat) {
   return room;
 }
 
-function loadAdTime() {
-  try {
-    var raw = FileStream.read(AD_PATH);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    Log.e("링크 시간 불러오기 실패: " + e);
-  }
-  return {};
-}
-
-// 카톡 봇은 받은 알림에만 답장할 수 있어서, 방에 채팅이 올라올 때
-// 마지막 게시 후 5시간이 지났으면 그 자리에서 링크를 올림
-function checkAd(room, replier) {
-  var now = Date.now();
-  if (!adTime[room]) {             // 처음 켰을 때는 지금부터 5시간 뒤에 첫 게시
-    adTime[room] = now;
-  } else if (now - adTime[room] >= AD_EVERY) {
-    replier.reply(AD_TEXT);
-    adTime[room] = now;
-  } else {
-    return;
-  }
-  try {
-    FileStream.write(AD_PATH, JSON.stringify(adTime));
-  } catch (e) {
-    Log.e("링크 시간 저장 실패: " + e);
-  }
-}
-
 function addCount(room, sender) {
   if (!data[room]) data[room] = {};
   data[room][sender] = (data[room][sender] || 0) + 1;
@@ -129,7 +93,6 @@ function response(room, msg, sender, isGroupChat, replier, imageDB, packageName)
   var cmd = msg.trim();
   var rawRoom = room;
   room = roomKey(room, sender, isGroupChat);
-  checkAd(room, replier);
 
   if (cmd == "/방확인") {
     replier.reply("알림 방이름: " + rawRoom + "\n집계 방: " + room + "\n보낸사람: " + sender + "\n단톡방: " + isGroupChat);
