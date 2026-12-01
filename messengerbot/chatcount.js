@@ -5,6 +5,7 @@
  * - 하루가 지나도 초기화되지 않음 (파일에 누적 저장)
  * - /채팅      : 내 채팅 횟수
  * - /채팅순위  : 채팅 많은 순서 TOP 10
+ * - /방확인    : 봇이 인식한 방 이름 확인
  *
  * 저장 위치: SAVE_PATH (봇을 재컴파일하거나 폰을 꺼도 유지됨)
  */
@@ -13,7 +14,12 @@ var SAVE_PATH = "/sdcard/msgbot/chatcount.json";
 var SAVE_EVERY = 10;          // 메시지 10개마다 저장
 var SAVE_INTERVAL = 60000;    // 또는 마지막 저장 후 60초가 지나면 저장
 
+// 카톡 알림에서 방 이름 대신 보낸 사람 이름이 들어오는 경우가 있어요.
+// 그럴 땐 방을 구분할 수 없으니 아래 이름 하나로 모아서 셉니다.
+var DEFAULT_ROOM = "우리방";
+
 var data = load();            // { 방이름: { 보낸사람: 횟수 } }
+migrate();
 var unsaved = 0;
 var lastSave = Date.now();
 
@@ -35,6 +41,28 @@ function save() {
   } catch (e) {
     Log.e("채팅횟수 저장 실패: " + e);
   }
+}
+
+// 예전 버전에서 '방이름 = 보낸사람' 으로 잘못 쌓인 기록을 DEFAULT_ROOM 으로 합침
+function migrate() {
+  var moved = false;
+  for (var key in data) {
+    var counts = data[key];
+    var names = Object.keys(counts);
+    if (key != DEFAULT_ROOM && names.length == 1 && names[0] == key) {
+      if (!data[DEFAULT_ROOM]) data[DEFAULT_ROOM] = {};
+      data[DEFAULT_ROOM][key] = (data[DEFAULT_ROOM][key] || 0) + counts[key];
+      delete data[key];
+      moved = true;
+    }
+  }
+  if (moved) save();
+}
+
+// 방 이름이 제대로 들어왔는지 확인
+function roomKey(room, sender, isGroupChat) {
+  if (!room || room == sender) return DEFAULT_ROOM;
+  return room;
 }
 
 function addCount(room, sender) {
@@ -59,6 +87,13 @@ function fmt(n) {
 
 function response(room, msg, sender, isGroupChat, replier, imageDB, packageName) {
   var cmd = msg.trim();
+  var rawRoom = room;
+  room = roomKey(room, sender, isGroupChat);
+
+  if (cmd == "/방확인") {
+    replier.reply("알림 방이름: " + rawRoom + "\n집계 방: " + room + "\n보낸사람: " + sender + "\n단톡방: " + isGroupChat);
+    return;
+  }
 
   if (cmd == "/채팅") {
     var list = ranking(room);
@@ -86,7 +121,7 @@ function response(room, msg, sender, isGroupChat, replier, imageDB, packageName)
       replier.reply("아직 채팅 기록이 없어요.");
       return;
     }
-    var lines = ["🏆 " + room + " 채팅 순위 TOP 10", "━━━━━━━━━━━━"];
+    var lines = ["💯 " + room + " 채팅 순위 TOP 10", "━━━━━━━━━━━━"];
     for (var k = 0; k < top.length; k++) {
       lines.push((k + 1) + ". " + top[k][0] + " - " + fmt(top[k][1]) + "회");
     }
