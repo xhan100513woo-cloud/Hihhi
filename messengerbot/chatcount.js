@@ -86,11 +86,9 @@ function response(room, msg, sender, isGroupChat, replier, imageDB, packageName)
       replier.reply("아직 채팅 기록이 없어요.");
       return;
     }
-    var medals = ["🥇", "🥈", "🥉"];
     var lines = ["🏆 " + room + " 채팅 순위 TOP 10", "━━━━━━━━━━━━"];
     for (var k = 0; k < top.length; k++) {
-      var badge = medals[k] || (k + 1) + ".";
-      lines.push(badge + " " + top[k][0] + " - " + fmt(top[k][1]) + "회");
+      lines.push((k + 1) + ". " + top[k][0] + " - " + fmt(top[k][1]) + "회");
     }
     replier.reply(lines.join("\n"));
     return;
