@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>뽀짝이</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+    <!-- 말풍선 -->
+    <div id="bubble" class="hit hidden">
+      <div id="bubble-text"></div>
+    </div>
+
+    <!-- 대화 입력창 -->
+    <form id="chat" class="hit hidden" autocomplete="off">
+      <input id="chat-input" type="text" maxlength="500" placeholder="뽀짝이한테 말 걸기...">
+      <button type="submit" title="보내기">➤</button>
+      <div id="chat-tools">
+        <button type="button" id="btn-reset">새 대화</button>
+        <button type="button" id="btn-close">닫기</button>
+        <button type="button" id="btn-quit">종료</button>
+      </div>
+    </form>
+
+    <!-- 캐릭터 -->
+    <div id="pet-wrap">
+      <div id="pet" class="hit">
+        <svg viewBox="0 0 120 120" width="130" height="130" aria-label="뽀짝이">
+          <!-- 안테나 -->
+          <line x1="60" y1="24" x2="60" y2="9" stroke="#3FA88F" stroke-width="3" stroke-linecap="round"/>
+          <circle id="antenna-tip" cx="60" cy="8" r="5.5" fill="#FFD25E" stroke="#E0A92E" stroke-width="2"/>
+          <!-- 팔 -->
+          <ellipse id="arm-l" cx="20" cy="70" rx="7" ry="11" fill="#7FE0C8" stroke="#3FA88F" stroke-width="3"/>
+          <ellipse id="arm-r" cx="100" cy="70" rx="7" ry="11" fill="#7FE0C8" stroke="#3FA88F" stroke-width="3"/>
+          <!-- 몸 -->
+          <circle cx="60" cy="64" r="40" fill="#7FE0C8" stroke="#3FA88F" stroke-width="3"/>
+          <ellipse cx="46" cy="40" rx="10" ry="5" fill="#FFFFFF" opacity="0.5" transform="rotate(-25 46 40)"/>
+          <!-- 얼굴 화면 -->
+          <rect x="31" y="46" width="58" height="36" rx="15" fill="#1F3B4D" stroke="#3FA88F" stroke-width="2"/>
+          <!-- 보통 눈 -->
+          <g id="eyes">
+            <ellipse class="eye" cx="48" cy="61" rx="4.5" ry="6" fill="#7DF9FF"/>
+            <ellipse class="eye" cx="72" cy="61" rx="4.5" ry="6" fill="#7DF9FF"/>
+          </g>
+          <!-- 웃는 눈 ^ ^ -->
+          <g id="eyes-happy" fill="none" stroke="#7DF9FF" stroke-width="3" stroke-linecap="round">
+            <path d="M43 63 L48 57 L53 63"/>
+            <path d="M67 63 L72 57 L77 63"/>
+          </g>
+          <!-- 슬픈 눈 -->
+          <g id="eyes-sad" fill="none" stroke="#7DF9FF" stroke-width="3" stroke-linecap="round">
+            <path d="M43 59 Q48 64 53 61"/>
+            <path d="M67 61 Q72 64 77 59"/>
+          </g>
+          <!-- 입 -->
+          <path id="mouth" d="M54 71 Q60 76 66 71" fill="none" stroke="#7DF9FF" stroke-width="2.5" stroke-linecap="round"/>
+          <ellipse id="mouth-o" cx="60" cy="73" rx="3.5" ry="4" fill="#7DF9FF"/>
+          <!-- 볼 -->
+          <circle cx="30" cy="88" r="5" fill="#FF9EB5" opacity="0.7"/>
+          <circle cx="90" cy="88" r="5" fill="#FF9EB5" opacity="0.7"/>
+          <!-- 생각 중 점 -->
+          <g id="think-dots" fill="#FFD25E">
+            <circle cx="92" cy="22" r="3"/>
+            <circle cx="102" cy="14" r="4"/>
+            <circle cx="113" cy="5" r="5"/>
+          </g>
+        </svg>
+      </div>
+      <div id="shadow"></div>
+    </div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>

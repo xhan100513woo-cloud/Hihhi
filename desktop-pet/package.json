@@ -1,0 +1,16 @@
+{
+  "name": "bbojjak-desktop-pet",
+  "version": "1.0.0",
+  "description": "바탕화면에 사는 AI 캐릭터 뽀짝이 (Claude 대화)",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}
