@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고등학생 자소서 도우미</title>
+<meta name="claude:search" content="자기소개서(자소서)를 질문에 답하며 쓰는 도우미 페이지입니다. 고등학생을 고르면 어른·회사 말투 대신 고등학생이 직접 쓴 것 같은 문장으로 글을 엮어 주고, 말투 검사 탭에서 AI 티 나는 표현과 뻔한 표현을 빨간 펜처럼 표시해 줍니다. 공책 줄이 그어진 종이 위에 결과가 나오고 글자 수를 셉니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gaegu:wght@700&family=Gowun+Dodum&display=swap">
+<style>
+/* VOICE: 친한 선배가 옆에서 봐 주는 말투. 짧고 편하게, 반말 없이.
+   IDEA: 학교 공책과 선생님의 빨간 펜 첨삭.
+   PICTURE: 줄 그어진 공책 종이에 완성된 자소서가 바로 써지고, 검사 탭에선 빨간 펜 표시가 붙는다.
+   COLOUR and TYPE: 코발트 공책 표지 + 흰 종이 + 빨간 펜 + 형광펜 노랑. Do Hyeon 제목, Gowun Dodum 본문, Gaegu 손글씨 첨삭.
+   LAYOUT: 표지 띠 → 탭 → 넓으면 왼쪽 질문/오른쪽 공책, 좁으면 위아래. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1f7,#10141c);--ink:light-dark(#1b2130,#e6e9f0);--mut:light-dark(#5a6375,#9aa3b5);
+--cover:light-dark(#2450b8,#1b3a85);--paper:light-dark(#ffffff,#1a2130);--rule:light-dark(#cfdcf2,#2a3550);
+--line:light-dark(#d7dce6,#2c3444);--red:light-dark(#d9302c,#ff6b63);--hl:light-dark(#ffe45c,#6b5a00);
+--field:light-dark(#fff,#141a26);--ok:light-dark(#1e7a46,#5fd38f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Do Hyeon",sans-serif;font-weight:400;margin:0;line-height:1.1}
+.cover{background:var(--cover);color:#fff;padding:clamp(24px,4vw,48px) max(5vw,16px) 0}
+.cover .in{max-width:1240px;margin:auto}
+.cover h1{font-size:clamp(32px,5vw,48px);text-wrap:balance}
+.cover p{margin:8px 0 18px;max-width:62ch;opacity:.92}
+.who{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+.who span{font-size:15px;opacity:.9;margin-right:4px}
+.chip{border:2px solid #fff6;background:transparent;color:#fff;font:inherit;padding:8px 16px;border-radius:999px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{background:#fff;color:var(--cover);border-color:#fff;font-weight:700}
+.tabs{display:flex;gap:4px}
+.tab{font:20px "Do Hyeon",sans-serif;border:0;background:#ffffff26;color:#fff;padding:12px 22px;border-radius:12px 12px 0 0;cursor:pointer;min-height:48px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 56px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.form{display:grid;gap:16px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}
+label small{font-weight:400;color:var(--mut);font-size:13.5px;line-height:1.45}
+input,select,textarea{font:16px/1.55 "Gowun Dodum",sans-serif;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+textarea{resize:vertical;min-height:84px}
+.note{font-size:14px;color:var(--mut);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:16px "Gowun Dodum",sans-serif;font-weight:700;border:2px solid var(--cover);background:var(--cover);color:#fff;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.paper{background:var(--paper);border-radius:6px 14px 14px 6px;box-shadow:0 1px 0 var(--line),0 18px 40px -20px #0004;padding:20px 22px 22px 56px;
+background-image:linear-gradient(90deg,transparent 40px,var(--red) 40px,var(--red) 41.5px,transparent 41.5px),repeating-linear-gradient(var(--paper) 0 31px,var(--rule) 31px 32px)}
+
+.paper h2{font-size:24px;margin-bottom:8px}
+.paper textarea{border:0;background:transparent;padding:0;font:17px/32px "Gowun Dodum",sans-serif;min-height:520px;border-radius:0}
+.meter{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:10px 0 6px}
+.meter b{color:var(--ink);font-size:20px;font-family:"Do Hyeon";font-weight:400;white-space:nowrap}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--cover);transition:width .3s}
+.bar.over i{background:var(--red)}
+.pen{font:700 19px/1.35 "Gaegu",cursive;color:var(--red)}
+.check{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.check{grid-template-columns:minmax(0,1fr)}}
+#chkIn{min-height:300px}
+.marked{white-space:pre-wrap;font-size:17px;line-height:32px;min-height:200px}
+mark{background:linear-gradient(transparent 55%,var(--hl) 55%);color:inherit;border-bottom:2px solid var(--red);padding:0 1px}
+mark sup{font:700 13px "Gaegu";color:var(--red);margin-left:1px}
+.score{display:flex;align-items:baseline;gap:12px;margin:6px 0 10px}
+.score b{font:clamp(48px,7vw,72px)/1 "Do Hyeon";color:var(--cover)}
+:root[data-theme=dark] .score b{color:#8fb0ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .score b{color:#8fb0ff}}
+.fixes{list-style:none;padding:0;margin:10px 0;display:grid;gap:10px}
+.fixes li{border-top:1px dashed var(--line);padding-top:10px}
+.tag{display:inline-block;font-size:13px;border-radius:6px;padding:1px 7px;margin-right:6px;background:var(--line);color:var(--ink)}
+.tag.adult{background:#2450b822}.tag.rule{background:#d9302c22}
+del{color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="cover"><div class="in">
+  <h1>고등학생 자소서 도우미</h1>
+  <p>질문에 편하게 답하면 자기소개서로 엮어 드려요. 고등학생을 고르면 회사 다니는 어른 같은 말투나 AI가 쓴 것 같은 문장을 빼고, 고등학생이 직접 쓴 것처럼 정리합니다.</p>
+  <div class="who" role="group" aria-label="누가 쓰나요"><span>누가 쓰나요?</span>
+    <button class="chip" data-who="hs" aria-pressed="true">고등학생</button>
+    <button class="chip" data-who="ad" aria-pressed="false">대학생·일반</button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t-write" data-tab="write" aria-selected="true">글 쓰기</button>
+    <button class="tab" role="tab" id="t-check" data-tab="check" aria-selected="false">말투 검사</button>
+  </div>
+</div></header>
+
+<main>
+<section id="write" class="grid" role="tabpanel" aria-labelledby="t-write">
+  <form class="form" id="f" autocomplete="off">
+    <p class="note" id="sampleNote">예시 답이 들어 있어요. 지우고 내 이야기로 바꿔 쓰면 오른쪽 글이 바로 바뀝니다.</p>
+    <div class="row">
+      <label>학교·소속<input id="school" placeholder="예: 한빛고등학교"></label>
+      <label id="gradeL">학년<select id="grade"><option value="">안 씀</option><option>1학년</option><option>2학년</option><option>3학년</option></select></label>
+      <label>이름<small>안 써도 돼요</small><input id="name"></label>
+    </div>
+    <div class="row">
+      <label>어디에 내나요?<select id="purpose"></select></label>
+      <label>지원하는 곳 이름<input id="target" placeholder="예: 화학 탐구 동아리"></label>
+      <label>관심 분야<input id="field" placeholder="예: 화학"></label>
+    </div>
+    <label>관심이 생긴 계기<small>언제, 무슨 일이 있었는지 그대로 적어요. ‘했음’, ‘했어요’처럼 편하게 써도 ‘했습니다’로 바뀝니다.</small><textarea id="trigger"></textarea></label>
+    <label>직접 해 본 것<small>수업, 수행평가, 동아리, 책, 혼자 해 본 것 다 좋아요. 구체적일수록 좋아요.</small><textarea id="exp"></textarea></label>
+    <label>어려웠던 점과 어떻게 했는지<textarea id="hard"></textarea></label>
+    <label>그래서 알게 된 것·달라진 점<textarea id="learned"></textarea></label>
+    <label>들어가면(앞으로) 하고 싶은 것<textarea id="plan"></textarea></label>
+    <div class="row">
+      <label>목표 글자 수<select id="len"><option>500</option><option selected>800</option><option>1000</option><option>1500</option></select></label>
+      <label style="grid-column:span 2;align-content:end;display:flex;gap:8px;font-weight:400"><input type="checkbox" id="tidy" checked style="width:22px;min-height:22px"> <span id="tidyL">어른·회사 말투는 고등학생 말로 자동으로 바꾸기</span></label>
+    </div>
+    <div class="btns"><button type="button" class="btn ghost" id="clear">모두 지우기</button><button type="button" class="btn ghost" id="sample">예시 다시 넣기</button></div>
+  </form>
+
+  <div class="paper">
+    <h2>완성된 자소서</h2>
+    <textarea id="out" aria-label="완성된 자소서 (직접 고칠 수 있어요)"></textarea>
+    <div class="meter"><span>공백 포함 <b id="cAll">0</b>자 · 공백 제외 <b id="cNo">0</b>자</span><span id="cMsg"></span></div>
+    <div class="bar" id="bar"><i></i></div>
+    <p class="pen" id="tip"></p>
+    <div class="btns"><button class="btn" id="reroll" type="button">다른 문장으로 다시 엮기</button><button class="btn ghost" id="copy" type="button">복사</button><button class="btn ghost" id="toCheck" type="button">말투 검사하기</button></div>
+  </div>
+</section>
+
+<section id="check" class="check" role="tabpanel" aria-labelledby="t-check" hidden>
+  <div class="form">
+    <label>검사할 글<small>내가 쓴 자소서나 AI로 만든 초안을 붙여 넣으세요. 어디에도 보내지 않고 이 화면에서만 검사합니다.</small><textarea id="chkIn"></textarea></label>
+    <div class="btns"><button class="btn" id="chkGo" type="button">검사하기</button><button class="btn ghost" id="chkFix" type="button">바꿀 수 있는 표현 한 번에 고치기</button></div>
+    <div class="score"><b id="score">–</b><span id="scoreL" class="note">점 · 검사하면 점수가 나와요</span></div>
+    <ul class="fixes" id="fixes"></ul>
+  </div>
+  <div class="paper"><h2>빨간 펜 첨삭</h2><div class="marked" id="marked"><span class="note">검사하기를 누르면 여기에 표시돼요.</span></div></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const FIELDS=['school','grade','name','purpose','target','field','trigger','exp','hard','learned','plan','len'];
+const PURPOSES={
+ hs:[{id:'club',label:'동아리 지원',noun:'이 동아리',plan:'{T}에 들어가게 된다면'},
+  {id:'council',label:'학생회·반 임원',noun:'학생회',plan:'{T}에서 일하게 된다면'},
+  {id:'program',label:'교내 프로그램·대회·캠프',noun:'이 프로그램',plan:'{T}에 참여하게 된다면'},
+  {id:'college',label:'대학·학과 지원',noun:'이 학과',plan:'{T}에 입학하게 된다면'},
+  {id:'work',label:'아르바이트·봉사',noun:'이곳',plan:'{T}에서 함께하게 된다면'}],
+ ad:[{id:'job',label:'취업',noun:'귀사',plan:'입사하게 된다면'},
+  {id:'grad',label:'대학원·편입',noun:'이 학과',plan:'{T}에 진학하게 된다면'},
+  {id:'ext',label:'대외활동·인턴',noun:'이 활동',plan:'{T}에 함께하게 된다면'},
+  {id:'work',label:'아르바이트',noun:'이 매장',plan:'{T}에서 일하게 된다면'}]};
+const SAMPLE={school:'한빛고등학교',grade:'2학년',name:'',purpose:'club',target:'화학 탐구 동아리',field:'화학',len:'800',
+ trigger:'1학년 통합과학 시간에 앙금 생성 반응 실험을 했는데 투명한 용액 두 개를 섞자마자 노랗게 변했음. 왜 그런지 너무 궁금해서 수업 끝나고 선생님께 따로 물어봤음.',
+ exp:'그 뒤로 화학 관련 책을 찾아 읽기 시작했어요. 화학 교양서를 읽고 독서록을 썼고, 수행평가 주제로 집에 있는 세제들의 pH를 리트머스 종이로 비교해 봤어요.',
+ hard:'처음에는 결과가 매번 다르게 나와서 실험이 틀린 줄 알았다. 친구랑 같이 원인을 찾아보니 세제 양을 눈대중으로 넣은 게 문제였다. 그래서 계량스푼으로 양을 맞추고 세 번씩 반복해서 평균을 냈다.',
+ learned:'실험은 한 번 해 보고 끝내는 게 아니라 조건을 똑같이 맞춰서 여러 번 해 봐야 믿을 수 있다는 걸 알게 됐다. 그리고 혼자 고민할 때보다 친구랑 이야기할 때 답을 더 빨리 찾았다.',
+ plan:'혼자서는 하기 어려웠던 중화 적정 실험을 제대로 해 보고 싶다. 실험 보고서도 꼼꼼하게 써서 후배들이 참고할 수 있게 정리해 두고 싶다.'};
+
+/* ---------- 한글 도우미 ---------- */
+const jong=ch=>{const c=ch.charCodeAt(0)-0xAC00;return c>=0&&c<11172?c%28:-1};
+const setJong=(ch,j)=>{const c=ch.charCodeAt(0)-0xAC00;return String.fromCharCode(0xAC00+c-c%28+j)};
+function hasF(w){w=(w||'').replace(/[\s'"’”)\]]+$/,'');const ch=w.slice(-1);const j=jong(ch);
+ if(j>=0)return j>0;if(/[0136784]/.test(ch))return '0136781'.includes(ch);if(/[lmnr]/i.test(ch))return true;return false}
+function J(w,t){const f=hasF(w);const ch=(w||'').trim().slice(-1);
+ const m={'을':['을','를'],'이':['이','가'],'은':['은','는'],'과':['과','와'],'으로':['으로','로']}[t];
+ if(t==='으로'&&jong(ch)===8)return w+'로';return w+(f?m[0]:m[1])}
+const ADJ='쁘프크르하되니뜨쓰끄트브지';
+function formal(s){
+ s=s.trim().replace(/^[-•·*]\s*/,'');if(!s)return '';
+ const p=(s.match(/[.!?…~]+$/)||[''])[0];let b=s.slice(0,s.length-p.length).trim();const end=p.includes('?')?'?':'.';
+ if(/니다$|니까$/.test(b)||!/[가-힣]$/.test(b))return b+end;
+ let m;
+ if(/아니(에|예)요$/.test(b))b=b.replace(/아니(에|예)요$/,'아닙니다');
+ else if(/(이에요|이예요|예요|에요)$/.test(b))b=b.replace(/(이에요|이예요|예요|에요)$/,'입니다');
+ else if(/해요$/.test(b))b=b.replace(/해요$/,'합니다');
+ else if(/돼요$/.test(b))b=b.replace(/돼요$/,'됩니다');
+ else if((m=b.match(/(.)(어요|아요)$/))&&jong(m[1])>0)b=b.slice(0,-2)+'습니다';
+ else if((m=b.match(/(.)(어|아)$/))&&jong(m[1])===20)b=b.slice(0,-1)+'습니다';
+ else if((m=b.match(/(.)음$/))&&jong(m[1])>0)b=b.slice(0,-1)+'습니다';
+ else if(/(함|됨|임)$/.test(b))b=b.slice(0,-1)+setJong(b.slice(-1),17)+'니다';
+ else if(/다$/.test(b)){
+  if(/는다$/.test(b))b=b.slice(0,-2)+'습니다';
+  else{const pv=b.slice(-2,-1),j=jong(pv);
+   if(j===4)b=b.slice(0,-2)+setJong(pv,17)+'니다';
+   else if(j===0){if(pv==='이'||ADJ.includes(pv))b=b.slice(0,-2)+setJong(pv,17)+'니다';else b=b.slice(0,-1)+'입니다'}
+   else if(j>0)b=b.slice(0,-1)+'습니다'}}
+ return b+end}
+const sentences=t=>(t||'').replace(/\r/g,'').split(/(?<=[.!?…])\s+|\n+/).map(x=>x.trim()).filter(Boolean);
+
+/* ---------- 검사 규칙 ---------- */
+const CAT={adult:'어른·회사 말투',ai:'AI 티',cliche:'뻔한 표현',rule:'제출 주의',long:'긴 문장'};
+const R=(re,cat,tip,to)=>({re:new RegExp(re,'g'),cat,tip,to});
+const RULES=[
+ R('귀사','adult','회사에 내는 말이에요. 이름을 그대로 쓰세요.','이곳'),
+ R('귀교','adult','학교 이름을 그대로 쓰는 게 더 자연스러워요.','이 학교'),
+ R('역량을 함양하','adult','“실력을 키우”가 고등학생 말에 가까워요.','실력을 키우'),
+ R('함양','adult','“기르다, 키우다”로 바꿔 보세요.'),
+ R('역량','adult','“실력, 능력”이 더 자연스러워요.','실력'),
+ R('제고하','adult','“높이”로 충분해요.','높이'),
+ R('도모하','adult','“이루, 만들”처럼 쉬운 말로.','이루'),
+ R('일조하','adult','“도움이 되”로 바꿔요.','도움이 되'),
+ R('기여하','adult','“도움이 되”가 고등학생 말에 가까워요.','도움이 되'),
+ R('시너지','adult','무엇이 어떻게 좋아지는지 풀어서 쓰세요.'),
+ R('자양분','adult','“밑거름”이 더 쉬워요.','밑거름'),
+ R('정진하','adult','“노력하”로 충분해요.','노력하'),
+ R('불철주야','adult','“밤낮없이”가 더 자연스러워요.','밤낮없이'),
+ R('함에 있어서?','adult','“할 때”로 바꿔요.','할 때'),
+ R('에 있어서','adult','“에서”로 짧게.','에서'),
+ R('다각도로','adult','“여러 방향으로”로.','여러 방향으로'),
+ R('(통찰|고찰)','adult','고등학생 글에서는 어색해요. “생각, 깨달음”으로.'),
+ R('(주인의식|직무|전문성|커리어|인재상|글로벌 인재)','adult','회사 자소서에서 쓰는 말이에요. 내 상황에 맞게 바꿔 보세요.'),
+ R('사료됩니다','adult','“생각합니다”로.','생각합니다'),
+ R('하였습니다','adult','“했습니다”가 더 편하게 읽혀요.','했습니다'),
+ R('고자 합니다','adult','“고 싶습니다”로.','고 싶습니다'),
+ R('\\s?[—–]\\s?','ai','긴 줄표(—)는 AI 글에서 자주 보여요. 쉼표로 바꿔요.',', '),
+ R('다양한 (경험|활동)','ai','“다양한” 대신 무엇을 했는지 이름을 쓰세요.'),
+ R('(소중한|값진|뜻깊은|의미 있는) 경험','ai','어떤 점이 그랬는지 직접 보여 주세요.'),
+ R('한 단계 (더 )?성장','ai','어떻게 달라졌는지 구체적으로 쓰세요.'),
+ R('성장할 수 있었습니다','ai','무엇이 달라졌는지로 바꿔 보세요.'),
+ R('뿐만 아니라','ai','한 문장에 너무 많이 담고 있어요. 두 문장으로 나눠 보세요.'),
+ R('(결론적으로|요약하자면|종합하면|무엇보다도)','ai','정리하는 말 없이 바로 써도 돼요.'),
+ R('(끊임없이|끊임없는)','ai','“계속”으로 충분해요.'),
+ R('열정','ai','“열정” 대신 열심히 한 장면을 보여 주세요.'),
+ R('이해를 (넓|높|깊)','ai','“더 잘 알게 되었다”처럼 쉽게.'),
+ R('(이라는|라는) 것을 깨달았습니다','ai','자소서에서 정말 많이 보이는 끝맺음이에요. 무엇이 바뀌었는지로 끝내 보세요.'),
+ R('(어릴 적부터|어렸을 때부터|어린 시절부터)','cliche','많은 자소서가 이렇게 시작해요. 실제 장면으로 시작해 보세요.'),
+ R('(엄격하신 아버지|자상하신 어머니|화목한 가정)','cliche','가족 소개는 빼도 돼요.'),
+ R('(라는 말이 있듯이|라는 말처럼|라는 명언)','cliche','명언으로 시작하지 말고 내 이야기로.'),
+ R('(뽑아 ?주신다면|선발해 ?주신다면)','cliche','부탁하는 말보다 하고 싶은 일로 끝내는 게 좋아요.'),
+ R('최선을 다하겠습니다','cliche','무엇을 할지 한 가지만 콕 집어 쓰세요.'),
+ R('(토익|토플|텝스|TOEIC|TOEFL|TEPS|HSK|JLPT|JPT|DELF|DELE)','rule','학교에 내는 서류에서는 공인 어학 성적을 못 쓰는 경우가 많아요. 모집 요강을 확인하세요.'),
+ R('(올림피아드|경시대회)','rule','교외 대회 수상은 쓰지 못하게 하는 곳이 많아요. 모집 요강을 확인하세요.'),
+ R('(아버지|어머니|아빠|엄마|부모님)[^.\\n]{0,20}(교수|의사|변호사|판사|검사|원장|대표|사장|국회의원)','rule','부모님 직업·지위는 쓰면 안 되는 경우가 많아요.'),
+ R('(학원|과외)','rule','사교육 이야기는 빼는 게 좋아요.'),
+];
+const rulesFor=w=>RULES.filter(r=>w==='hs'||(r.cat!=='adult'&&r.cat!=='rule'));
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- 상태 ---------- */
+let who='hs',picks={},timer;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const rnd=n=>Math.floor(Math.random()*n);
+function reroll(){picks={i:rnd(3),t:rnd(3),e:rnd(3),h:rnd(3),l:rnd(3),p:rnd(2),c:rnd(3)}}
+
+function fillPurposes(sel){$('purpose').innerHTML=PURPOSES[who].map(p=>`<option value="${p.id}">${p.label}</option>`).join('');
+ if(sel&&PURPOSES[who].some(p=>p.id===sel))$('purpose').value=sel}
+function setWho(w,quiet){who=w;document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===w));
+ const keep=$('purpose').value;fillPurposes(keep);
+ $('gradeL').hidden=w!=='hs';$('tidyL').textContent=w==='hs'?'어른·회사 말투는 고등학생 말로 자동으로 바꾸기':'긴 줄표(—) 같은 AI 티 나는 기호 정리하기';
+ $('school').placeholder=w==='hs'?'예: 한빛고등학교':'예: 한빛대학교 화학과';
+ document.querySelector('.cover h1').textContent=w==='hs'?'고등학생 자소서 도우미':'자소서 도우미';
+ if(!quiet){save();gen();if(!$('check').hidden)runCheck()}}
+
+function tidy(t){if(!$('tidy').checked)return t;rulesFor(who).forEach(r=>{if(r.to&&(who==='hs'||r.cat==='ai'))t=t.replace(r.re,r.to)});return t}
+const para=t=>sentences(tidy(t)).map(formal).join(' ');
+
+function gen(){
+ const v=Object.fromEntries(FIELDS.map(k=>[k,$(k).value.trim()]));
+ const P=PURPOSES[who].find(p=>p.id===v.purpose)||PURPOSES[who][0];
+ const T=v.target||P.noun, F=v.field||'이 분야';
+ const me=[v.school,who==='hs'?v.grade:'',v.name].filter(Boolean).join(' ');
+ const hs=who==='hs';
+ const intro=hs?[
+  ()=>`안녕하세요. ${me?`저는 ${me}입니다. `:''}저는 ${J(F,'을')} 정말 좋아해서 ${T}에 지원하게 되었습니다.`,
+  ()=>`${J(F,'이')} 재미있어서 친구들과 같이 더 깊게 해 보고 싶었고, 그래서 ${T}에 지원했습니다.${me?` 저는 ${me}입니다.`:''}`,
+  ()=>`저는 ${F}에 관심이 많은 ${me||'학생'}입니다. ${T}에서라면 제가 좋아하는 걸 더 제대로 해 볼 수 있을 것 같아 지원하게 되었습니다.`]
+ :[()=>`${T}에 지원한 ${me||'지원자'}입니다. ${F}에 대한 관심을 실제 경험으로 이어 온 과정을 말씀드리겠습니다.`,
+  ()=>`${F} 분야에서 직접 부딪치며 배워 온 ${me||'지원자'}입니다. 그 경험을 ${T}에서 이어 가고 싶어 지원했습니다.`,
+  ()=>`저는 ${me?me+'이고, ':''}${F}에 관한 경험을 쌓아 왔습니다. 이번에 ${T}에 지원하게 된 이유를 말씀드리겠습니다.`];
+ const L=hs?{t:[`제가 ${F}에 관심을 갖게 된 계기가 있습니다.`,`처음 ${F}에 관심이 생긴 건 이 일 때문이었습니다.`,''],
+  e:[`관심만 갖고 끝내기 싫어서 직접 해 본 것들이 있습니다.`,`그래서 제가 할 수 있는 것부터 직접 해 봤습니다.`,''],
+  h:['물론 처음부터 잘된 건 아니었습니다.','하지만 생각처럼 쉽지는 않았습니다.','그런데 하다 보니 막히는 부분도 있었습니다.'],
+  l:['이 일을 겪으면서 알게 된 게 있습니다.','돌아보면 이때 배운 게 꽤 많았습니다.',''],
+  c:['아직 모르는 게 많지만 그만큼 배우고 싶은 것도 많습니다. 열심히 하겠습니다. 읽어 주셔서 감사합니다.','잘 부탁드립니다. 읽어 주셔서 감사합니다.',`${T}에서 친구들과 함께 더 많이 배우고 싶습니다. 감사합니다.`]}
+ :{t:[`${F}에 관심을 두게 된 계기는 다음과 같습니다.`,`제가 ${F}에 관심을 갖게 된 데에는 분명한 계기가 있습니다.`,''],
+  e:['이후 관심을 실제 경험으로 옮겼습니다.','그 관심은 구체적인 활동으로 이어졌습니다.',''],
+  h:['그 과정에서 어려움도 있었습니다.','물론 모든 과정이 순조롭지는 않았습니다.','예상하지 못한 문제도 만났습니다.'],
+  l:['이 경험으로 얻은 것이 있습니다.','돌아보면 이 과정에서 일하는 방식이 달라졌습니다.',''],
+  c:['읽어 주셔서 감사합니다.',`${T}에서 이 경험을 이어 가고 싶습니다. 감사합니다.`,'감사합니다.']};
+ const join=(lead,txt)=>txt?[lead,para(txt)].filter(Boolean).join(' '):'';
+ const plan=v.plan?P.plan.replace('{T}',T)+' '+para(v.plan):'';
+ const ps=[intro[picks.i](),join(L.t[picks.t],v.trigger),
+  [join(L.e[picks.e],v.exp),join(L.h[picks.h],v.hard)].filter(Boolean).join(' '),
+  join(L.l[picks.l],v.learned),[plan,L.c[picks.c]].filter(Boolean).join(' ')].filter(Boolean);
+ $('out').value=ps.join('\n\n');count();
+ const any=['trigger','exp','hard','learned','plan'].some(k=>v[k]);
+ $('tip').textContent=!any?'아래 칸들을 채우면 문단이 하나씩 생겨요.':hs?'말투는 고쳤지만 내용은 그대로예요. 한 번 소리 내서 읽어 보고 내 말 같지 않은 곳은 직접 고쳐 주세요.':'제출 전에 한 번 소리 내어 읽어 보세요.';
+}
+function count(){const o=$("out");o.style.height="auto";o.style.height=Math.max(520,o.scrollHeight)+"px";const t=o.value,a=t.length,n=t.replace(/\s/g,'').length,g=+$('len').value;
+ $('cAll').textContent=a;$('cNo').textContent=n;const r=a/g;
+ $('bar').querySelector('i').style.width=Math.min(100,r*100)+'%';$('bar').classList.toggle('over',a>g);
+ $('cMsg').textContent=a>g?`목표 ${g}자보다 ${a-g}자 많아요`:r>.9?`목표 ${g}자에 거의 맞았어요`:`목표 ${g}자까지 ${g-a}자 남았어요`}
+
+function save(){store.set('jss-form',{who,...Object.fromEntries(FIELDS.map(k=>[k,$(k).value])),tidy:$('tidy').checked})}
+function load(d){FIELDS.forEach(k=>{if(k!=='purpose'&&d[k]!=null)$(k).value=d[k]});fillPurposes(d.purpose)}
+
+/* ---------- 말투 검사 ---------- */
+function marks(t){const ms=[];rulesFor(who).forEach(r=>{r.re.lastIndex=0;let m;while((m=r.re.exec(t))){if(!m[0].length){r.re.lastIndex++;continue}ms.push({s:m.index,e:m.index+m[0].length,r,txt:m[0]})}});
+ ms.sort((a,b)=>a.s-b.s||b.e-a.e);const out=[];let last=-1;for(const m of ms){if(m.s>=last){out.push(m);last=m.e}}return out}
+function runCheck(){const t=$('chkIn').value;if(!t.trim()){$('marked').innerHTML='<span class="note">검사할 글을 붙여 넣으세요.</span>';$('fixes').innerHTML='';$('score').textContent='–';return}
+ const ms=marks(t);let h='',p=0;ms.forEach((m,i)=>{h+=esc(t.slice(p,m.s))+`<mark title="${esc(m.r.tip)}">${esc(m.txt)}<sup>${i+1}</sup></mark>`;p=m.e});h+=esc(t.slice(p));
+ $('marked').innerHTML=h;
+ const notes=[];const ss=sentences(t);const longs=ss.filter(s=>s.length>90).length;
+ if(longs)notes.push({cat:'long',html:`90자가 넘는 문장이 ${longs}개 있어요. 고등학생 글은 짧게 끊어야 더 자연스러워요.`});
+ const rep=[['이를 통해',2],['또한',2],['저는',4]].map(([w,n])=>[w,(t.match(new RegExp(w,'g'))||[]).length,n]).filter(x=>x[1]>x[2]);
+ rep.forEach(([w,c])=>notes.push({cat:'ai',html:`“${w}”가 ${c}번 나와요. 반복을 줄여 보세요.`}));
+ const w={adult:8,ai:5,cliche:4,rule:6};let sc=100-ms.reduce((a,m)=>a+w[m.r.cat],0)-longs*3-rep.length*3;sc=Math.max(0,Math.min(100,sc));
+ $('score').textContent=sc;$('scoreL').textContent=who==='hs'?'점 · 고등학생이 직접 쓴 것 같은 정도':'점 · 자연스러움';
+ $('fixes').innerHTML=ms.map((m,i)=>`<li><span class="tag ${m.r.cat}">${CAT[m.r.cat]}</span><b>${i+1}.</b> ${m.r.to!=null?`<del>${esc(m.txt)}</del> → <b>${esc(m.r.to.trim()||'(삭제)')}</b>`:`<b>${esc(m.txt)}</b>`}<div class="pen">${esc(m.r.tip)}</div></li>`).join('')
+  +notes.map(n=>`<li><span class="tag">${CAT[n.cat]}</span>${n.html}</li>`).join('')
+  ||'<li class="pen">고칠 곳을 못 찾았어요. 그래도 소리 내서 한 번 읽어 보세요!</li>';
+ store.set('jss-check',t)}
+function fixAll(){let t=$('chkIn').value;rulesFor(who).forEach(r=>{if(r.to!=null)t=t.replace(r.re,r.to)});$('chkIn').value=t;runCheck();toast('바꿀 수 있는 표현을 고쳤어요')}
+
+/* ---------- 이벤트 ---------- */
+function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+function showTab(id){['write','check'].forEach(k=>{$(k).hidden=k!==id;$('t-'+k).setAttribute('aria-selected',k===id)});if(location.hash!=='#'+id)history.replaceState(null,'','#'+id)}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+window.addEventListener('hashchange',()=>showTab(location.hash==='#check'?'check':'write'));
+document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>setWho(b.dataset.who)));
+$('f').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{save();gen()},150)});
+$('f').addEventListener('change',()=>{save();gen()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('out').addEventListener('input',count);
+$('reroll').addEventListener('click',()=>{reroll();gen();toast('문장을 다르게 엮었어요')});
+$('clear').addEventListener('click',()=>{FIELDS.forEach(k=>{if(!['purpose','len','grade'].includes(k))$(k).value=''});$('sampleNote').hidden=true;save();gen()});
+$('sample').addEventListener('click',()=>{if(who!=='hs')setWho('hs',true);load(SAMPLE);$('sampleNote').hidden=false;save();gen()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('out').value);toast('복사했어요')}catch(e){$('out').select();toast('글이 선택됐어요. Ctrl+C로 복사하세요')}});
+$('toCheck').addEventListener('click',()=>{$('chkIn').value=$('out').value;showTab('check');runCheck()});
+$('chkGo').addEventListener('click',runCheck);
+$('chkFix').addEventListener('click',fixAll);
+
+/* ---------- 시작 ---------- */
+reroll();
+const saved=store.get('jss-form');
+if(saved){setWho(saved.who||'hs',true);load(saved);$('tidy').checked=saved.tidy!==false;$('sampleNote').hidden=true}
+else{fillPurposes();load(SAMPLE)}
+$('chkIn').value=store.get('jss-check')||'';
+gen();showTab(location.hash==='#check'?'check':'write');if($('chkIn').value)runCheck();
+}
+</script>
+</body>
+</html>
