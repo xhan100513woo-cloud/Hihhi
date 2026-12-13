@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자료 정리 문제집</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Do+Hyeon&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: 시험지 느낌 — 왼쪽 자료 입력 패널, 오른쪽 정리/문제지. 좁으면 한 줄로 쌓임 */
+:root {
+  --bg: #eef1f5;
+  --paper: #ffffff;
+  --ink: #1b2233;
+  --muted: #5d6778;
+  --line: #d6dce6;
+  --accent: #2f4fd8;
+  --accent-soft: #e4e9ff;
+  --ok: #1d8a54;
+  --ok-soft: #e1f4ea;
+  --bad: #c43a3a;
+  --bad-soft: #fbe6e6;
+  --lv1: #2e9b6a; --lv2: #3a7bd5; --lv3: #d18a17; --lv4: #c83e5c;
+  --display: "Do Hyeon", "IBM Plex Sans KR", system-ui, sans-serif;
+  --body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151c; --paper: #1b202a; --ink: #e6e9f0; --muted: #9aa3b4; --line: #2f3646;
+  --accent: #8ea4ff; --accent-soft: #252d4a; --ok: #5fd39a; --ok-soft: #173326; --bad: #f08080; --bad-soft: #3a1e22;
+  --lv1: #5fd39a; --lv2: #7fb0ff; --lv3: #f2b453; --lv4: #f2839d; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12151c; --paper: #1b202a; --ink: #e6e9f0; --muted: #9aa3b4; --line: #2f3646;
+  --accent: #8ea4ff; --accent-soft: #252d4a; --ok: #5fd39a; --ok-soft: #173326; --bad: #f08080; --bad-soft: #3a1e22;
+  --lv1: #5fd39a; --lv2: #7fb0ff; --lv3: #f2b453; --lv4: #f2839d; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 60px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; margin-bottom: 22px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 2.1rem; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+h1 span { color: var(--accent); }
+.tag { color: var(--muted); font-size: .92rem; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (min-width: 861px) { .panel.input { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); } }
+.label { font-size: .78rem; font-weight: 700; color: var(--muted); letter-spacing: .06em; }
+textarea { width: 100%; min-height: 240px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: inherit; font-size: .92rem; background: var(--bg); color: var(--ink); }
+textarea:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drop { border: 1.5px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center; color: var(--muted); font-size: .88rem; cursor: pointer; transition: border-color .15s, background .15s; }
+.drop.over, .drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+.drop strong { color: var(--accent); }
+.files { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 3px 10px; font-size: .8rem; max-width: 100%; }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; font-size: 1rem; line-height: 1; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 8px; padding: 10px 14px; font: inherit; font-weight: 500; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); font-weight: 700; flex: 1; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.keybox { display: flex; flex-direction: column; gap: 8px; }
+.keybox summary { cursor: pointer; }
+.keybox input { width: 100%; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; background: var(--bg); color: var(--ink); }
+.status { font-size: .86rem; color: var(--muted); min-height: 1.3em; }
+.status.err { color: var(--bad); }
+.hint { font-size: .8rem; color: var(--muted); margin: 0; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.tab { border: 0; background: none; font: inherit; font-weight: 700; color: var(--muted); padding: 10px 14px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+.example { display: inline-block; font-size: .75rem; font-weight: 700; color: var(--lv3); border: 1px solid var(--lv3); border-radius: 4px; padding: 0 6px; margin-left: 6px; vertical-align: middle; }
+
+.out { min-width: 0; }
+.doc-title { font-family: var(--display); font-weight: 400; font-size: 1.7rem; margin: 6px 0 4px; text-wrap: balance; }
+.overview { color: var(--ink); max-width: 68ch; margin: 0 0 8px; }
+.sec { border-top: 1px solid var(--line); padding-top: 14px; }
+.sec h3 { font-size: 1.05rem; margin: 0 0 8px; display: flex; gap: 10px; align-items: baseline; }
+.sec h3 .n { font-family: var(--mono); color: var(--accent); font-size: .85rem; }
+.sec ul { margin: 0; padding-left: 1.2em; max-width: 70ch; }
+.sec li { margin: 3px 0; }
+.terms { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.term { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.term b { display: block; color: var(--accent); }
+.term p { margin: 2px 0 0; font-size: .9rem; color: var(--muted); }
+
+.scorebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 14px; background: var(--accent-soft); border-radius: 8px; }
+.scorebar .big { font-family: var(--display); font-size: 1.6rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ladder { display: flex; gap: 3px; flex: 1; min-width: 160px; }
+.ladder i { flex: 1; height: 8px; border-radius: 2px; background: var(--line); }
+.ladder i.ok { background: var(--ok); } .ladder i.bad { background: var(--bad); }
+
+.q { border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.qhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.qnum { font-family: var(--mono); font-weight: 500; font-size: .9rem; color: var(--muted); }
+.lvl { font-size: .78rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1.5px solid currentColor; }
+.lvl.l1 { color: var(--lv1); } .lvl.l2 { color: var(--lv2); } .lvl.l3 { color: var(--lv3); } .lvl.l4 { color: var(--lv4); }
+.dots { display: inline-flex; gap: 2px; }
+.dots b { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.dots b.on { background: currentColor; }
+.qtype { font-size: .78rem; color: var(--muted); margin-left: auto; }
+.qtext { margin: 0; font-weight: 500; white-space: pre-wrap; max-width: 72ch; }
+.choices { display: flex; flex-direction: column; gap: 6px; }
+.choice { display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 8px; padding: 9px 12px; font: inherit; cursor: pointer; }
+.choice:hover:not(:disabled) { border-color: var(--accent); }
+.choice .k { font-family: var(--mono); color: var(--muted); flex: none; }
+.choice.pick { border-color: var(--accent); background: var(--accent-soft); }
+.choice.right { border-color: var(--ok); background: var(--ok-soft); }
+.choice.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.choice:disabled { cursor: default; }
+.short { display: flex; gap: 8px; flex-wrap: wrap; }
+.short textarea { min-height: 70px; flex: 1 1 260px; }
+.verdict { font-weight: 700; }
+.verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+.explain { background: var(--bg); border-radius: 8px; padding: 10px 12px; font-size: .92rem; white-space: pre-wrap; }
+.explain b { color: var(--accent); }
+.qlist { display: flex; flex-direction: column; gap: 14px; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.empty { color: var(--muted); padding: 30px 6px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>자료 정리 <span>문제집</span></h1>
+    <div class="tag">자료를 넣으면 핵심을 정리하고, 하 → 최상 난이도 8문제를 만들어요</div>
+  </header>
+
+  <div class="grid">
+    <section class="panel input" aria-label="자료 입력">
+      <div class="label">자료 붙여넣기</div>
+      <textarea id="material" placeholder="교과서 내용, 수업 필기, 기사, 논문 요약 등을 붙여넣으세요."></textarea>
+      <div id="drop" class="drop" tabindex="0" role="button">
+        파일을 끌어다 놓거나 <strong>파일 선택</strong><br>
+        <small>.txt · .md · .pdf · 사진(교재 촬영본)</small>
+      </div>
+      <input id="file" type="file" multiple accept=".txt,.md,.csv,.pdf,image/*" hidden>
+      <div id="files" class="files"></div>
+      <details id="keybox" class="keybox">
+        <summary class="label">Anthropic API 키 설정</summary>
+        <input id="apikey" type="password" autocomplete="off" placeholder="sk-ant-...">
+        <p class="hint">이 파일을 브라우저에서 직접 열 때 필요해요. 키는 이 브라우저에만 저장되고 Anthropic API로만 전송돼요. console.anthropic.com에서 발급받을 수 있어요.</p>
+      </details>
+      <div class="row">
+        <button id="go" class="btn primary">정리하고 8문제 만들기</button>
+        <button id="stop" class="btn" hidden>중지</button>
+      </div>
+      <div id="status" class="status" role="status"></div>
+      <p class="hint">문제는 하·중·상·최상 각 2문제씩, 객관식과 서술형을 섞어 만들어요. 생성할 때마다 API 사용 요금이 들어요.</p>
+    </section>
+
+    <section class="panel out" aria-label="결과">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-sum" aria-selected="true">자료 정리</button>
+        <button class="tab" role="tab" id="tab-q" aria-selected="false">문제 8</button>
+      </div>
+      <div id="view-sum" class="stack"></div>
+      <div id="view-q" class="stack" hidden></div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const LEVELS = { "하": 1, "중": 2, "상": 3, "최상": 4 };
+
+const EXAMPLE = {
+  example: true,
+  title: "광합성의 원리",
+  overview: "광합성은 식물이 빛에너지를 이용해 이산화탄소와 물로 포도당을 만들고 산소를 내보내는 과정이다. 엽록체에서 명반응과 탄소 고정 반응(캘빈 회로) 두 단계로 일어난다.",
+  sections: [
+    { heading: "전체 반응과 장소", points: ["6CO₂ + 12H₂O → C₆H₁₂O₆ + 6O₂ + 6H₂O (빛에너지 필요)", "장소는 엽록체: 틸라코이드 막에서 명반응, 스트로마에서 캘빈 회로", "엽록소 a·b와 카로티노이드가 빛을 흡수하며, 주로 청색광과 적색광을 이용한다"] },
+    { heading: "명반응", points: ["물의 광분해로 O₂가 발생한다 — 방출되는 산소는 물에서 온다", "전자 전달로 ATP와 NADPH가 만들어진다", "빛이 있어야만 진행된다"] },
+    { heading: "캘빈 회로", points: ["CO₂가 RuBP와 결합해 고정된다(효소 루비스코)", "명반응의 ATP·NADPH를 써서 G3P를 만들고 포도당으로 합성한다", "빛을 직접 쓰지 않지만 명반응 산물이 필요하므로 어두우면 곧 멈춘다"] },
+    { heading: "광합성 속도에 영향을 주는 요인", points: ["빛의 세기, CO₂ 농도, 온도", "가장 부족한 요인이 전체 속도를 결정한다(한정 요인)", "온도는 효소 활성에 영향을 주어 최적 온도를 넘으면 속도가 감소한다"] }
+  ],
+  keyTerms: [
+    { term: "엽록체", def: "광합성이 일어나는 세포 소기관" },
+    { term: "명반응", def: "빛에너지로 ATP·NADPH를 만들고 O₂를 내는 단계" },
+    { term: "캘빈 회로", def: "CO₂를 고정해 당을 합성하는 단계" },
+    { term: "한정 요인", def: "여러 요인 중 가장 부족해 속도를 제한하는 요인" }
+  ],
+  questions: [
+    { level: "하", type: "mc", question: "광합성이 일어나는 세포 소기관은?", choices: ["미토콘드리아", "엽록체", "리보솜", "골지체"], answer: 1, explanation: "광합성은 엽록체에서 일어난다. 미토콘드리아는 세포 호흡 장소다." },
+    { level: "하", type: "mc", question: "광합성의 결과로 생성되는 물질을 바르게 짝지은 것은?", choices: ["포도당, 산소", "이산화탄소, 물", "포도당, 이산화탄소", "산소, 물만"], answer: 0, explanation: "이산화탄소와 물을 원료로 포도당과 산소를 만든다." },
+    { level: "중", type: "mc", question: "명반응에서 방출되는 산소(O₂)의 기원은?", choices: ["이산화탄소", "포도당", "물", "RuBP"], answer: 2, explanation: "명반응에서 물이 광분해되며 산소가 발생한다. CO₂의 산소는 포도당 쪽으로 들어간다." },
+    { level: "중", type: "short", question: "명반응과 캘빈 회로가 각각 일어나는 장소를 쓰시오.", answer: "명반응: 틸라코이드 막 / 캘빈 회로: 스트로마", explanation: "엽록체 내부 구조에 따라 단계가 나뉜다." },
+    { level: "상", type: "mc", question: "빛을 차단하면 캘빈 회로가 곧 멈추는 가장 적절한 이유는?", choices: ["캘빈 회로 효소가 빛으로만 활성화되므로", "명반응에서 공급되던 ATP와 NADPH가 고갈되므로", "CO₂가 더 이상 흡수되지 않으므로", "엽록소가 분해되므로"], answer: 1, explanation: "캘빈 회로는 빛을 직접 쓰지 않지만 명반응 산물(ATP, NADPH)이 있어야 진행된다." },
+    { level: "상", type: "short", question: "빛이 충분하고 온도도 적당한데 광합성 속도가 더 오르지 않는다. 가능한 원인을 '한정 요인' 개념으로 설명하시오.", answer: "빛과 온도는 충분하므로 CO₂ 농도가 한정 요인이 되어 속도를 제한한다.", explanation: "가장 부족한 요인을 높여야 속도가 오른다." },
+    { level: "최상", type: "mc", question: "CO₂ 농도를 갑자기 크게 낮추면, 직후 엽록체에서 일시적으로 증가할 가능성이 가장 큰 물질은?", choices: ["G3P", "RuBP", "포도당", "O₂ 방출량의 급증"], answer: 1, explanation: "CO₂가 줄면 RuBP를 소비하는 고정 반응이 느려지지만 RuBP 재생은 잠시 계속되어 RuBP가 쌓인다." },
+    { level: "최상", type: "short", question: "온도를 최적 온도보다 크게 높였을 때 광합성 속도가 감소하는 이유를 명반응과 캘빈 회로의 차이와 연결해 설명하시오.", answer: "캘빈 회로는 효소(루비스코 등) 반응이라 고온에서 효소 활성이 떨어지거나 변성되어 속도가 감소한다. 명반응의 빛 흡수 자체는 온도 영향이 상대적으로 작다.", explanation: "온도는 주로 효소 반응 단계에 영향을 준다." }
+  ]
+};
+
+let data = EXAMPLE;
+let answers = {}; // idx -> { pick, text, done, correct }
+let attachments = []; // { name, kind:'text'|'image', text?, blob? }
+let ctl = null;
+
+try { const s = localStorage.getItem("study-last"); if (s) { const v = JSON.parse(s); if (v && v.questions) data = v; } } catch (e) {}
+try { const d = localStorage.getItem("study-draft"); if (d) $("material").value = d; } catch (e) {}
+$("material").addEventListener("input", () => { try { localStorage.setItem("study-draft", $("material").value); } catch (e) {} });
+
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+/* ---------- tabs ---------- */
+function showTab(which) {
+  $("tab-sum").setAttribute("aria-selected", which === "sum");
+  $("tab-q").setAttribute("aria-selected", which === "q");
+  $("view-sum").hidden = which !== "sum";
+  $("view-q").hidden = which !== "q";
+}
+$("tab-sum").onclick = () => showTab("sum");
+$("tab-q").onclick = () => showTab("q");
+
+/* ---------- render ---------- */
+function render() {
+  const s = $("view-sum"); s.replaceChildren();
+  const t = el("h2", "doc-title", data.title || "자료 정리");
+  if (data.example) t.append(el("span", "example", "예시"));
+  s.append(t);
+  if (data.overview) s.append(el("p", "overview", data.overview));
+  (data.sections || []).forEach((sec, i) => {
+    const box = el("div", "sec");
+    const h = el("h3"); h.append(el("span", "n", String(i + 1).padStart(2, "0")), el("span", null, sec.heading || ""));
+    const ul = el("ul"); (sec.points || []).forEach(p => ul.append(el("li", null, p)));
+    box.append(h, ul); s.append(box);
+  });
+  if ((data.keyTerms || []).length) {
+    const box = el("div", "sec"); const h = el("h3"); h.append(el("span", "n", "용어"), el("span", null, "핵심 용어"));
+    const g = el("div", "terms");
+    data.keyTerms.forEach(k => { const c = el("div", "term"); c.append(el("b", null, k.term), el("p", null, k.def)); g.append(c); });
+    box.append(h, g); s.append(box);
+  }
+  renderQuestions();
+}
+
+function renderScore() {
+  const qs = data.questions || [];
+  const done = qs.filter((_, i) => answers[i]?.done).length;
+  const ok = qs.filter((_, i) => answers[i]?.correct === true).length;
+  const bar = $("scorebar"); if (!bar) return;
+  bar.replaceChildren();
+  bar.append(el("span", "big", ok + " / " + qs.length));
+  const lad = el("div", "ladder");
+  qs.forEach((_, i) => { const a = answers[i]; lad.append(el("i", a?.correct === true ? "ok" : a?.correct === false ? "bad" : "")); });
+  bar.append(lad, el("span", "tag", done + "문제 풀이 · 서술형은 스스로 채점"));
+  const reset = el("button", "btn", "다시 풀기"); reset.onclick = () => { answers = {}; renderQuestions(); };
+  bar.append(reset);
+}
+
+function renderQuestions() {
+  const v = $("view-q"); v.replaceChildren();
+  const qs = data.questions || [];
+  if (!qs.length) { v.append(el("div", "empty", "아직 문제가 없어요.")); return; }
+  const bar = el("div", "scorebar"); bar.id = "scorebar"; v.append(bar);
+  const list = el("div", "qlist");
+  qs.forEach((q, i) => list.append(renderQ(q, i)));
+  v.append(list);
+  renderScore();
+}
+
+function renderQ(q, i) {
+  const a = answers[i] || (answers[i] = {});
+  const box = el("article", "q");
+  const lv = LEVELS[q.level] || Math.min(4, Math.floor(i / 2) + 1);
+  const head = el("div", "qhead");
+  head.append(el("span", "qnum", "Q" + (i + 1)));
+  const badge = el("span", "lvl l" + lv); badge.textContent = q.level || "";
+  const dots = el("span", "dots lvl l" + lv); dots.style.border = "0"; dots.style.padding = "0";
+  for (let d = 1; d <= 4; d++) dots.append(el("b", d <= lv ? "on" : ""));
+  head.append(badge, dots, el("span", "qtype", q.type === "mc" ? "객관식" : "서술형"));
+  box.append(head, el("p", "qtext", q.question));
+
+  const feedback = el("div", "stack"); feedback.style.gap = "8px";
+  const showExplain = () => {
+    feedback.replaceChildren();
+    if (q.type === "mc") feedback.append(el("div", "verdict " + (a.correct ? "ok" : "bad"), a.correct ? "정답이에요" : "오답이에요 — 정답 " + "①②③④⑤"[q.answer]));
+    const ex = el("div", "explain");
+    if (q.type !== "mc") { ex.append(el("b", null, "모범 답안  ")); ex.append(document.createTextNode(String(q.answer) + "\n\n")); }
+    ex.append(el("b", null, "해설  ")); ex.append(document.createTextNode(q.explanation || ""));
+    feedback.append(ex);
+    if (q.type !== "mc" && a.correct == null) {
+      const r = el("div", "row");
+      const y = el("button", "btn", "맞았어요"), n = el("button", "btn", "틀렸어요");
+      y.onclick = () => { a.correct = true; showExplain(); renderScore(); };
+      n.onclick = () => { a.correct = false; showExplain(); renderScore(); };
+      r.append(y, n); feedback.append(r);
+    } else if (q.type !== "mc") {
+      feedback.append(el("div", "verdict " + (a.correct ? "ok" : "bad"), a.correct ? "맞음으로 채점" : "틀림으로 채점"));
+    }
+  };
+
+  if (q.type === "mc") {
+    const ch = el("div", "choices");
+    (q.choices || []).forEach((c, k) => {
+      const b = el("button", "choice"); b.append(el("span", "k", "①②③④⑤"[k] || k + 1), el("span", null, c));
+      if (a.done) { b.disabled = true; if (k === q.answer) b.classList.add("right"); else if (k === a.pick) b.classList.add("wrong"); }
+      b.onclick = () => {
+        a.pick = k; a.done = true; a.correct = k === q.answer;
+        box.replaceWith(renderQ(q, i)); renderScore();
+      };
+      ch.append(b);
+    });
+    box.append(ch);
+    if (a.done) showExplain();
+  } else {
+    const wrap = el("div", "short");
+    const ta = el("textarea"); ta.id = "ans-" + i; ta.placeholder = "답을 적어 보세요"; ta.value = a.text || "";
+    ta.oninput = () => { a.text = ta.value; };
+    const b = el("button", "btn", a.done ? "답안 확인됨" : "정답 확인");
+    b.onclick = () => { a.done = true; a.text = ta.value; b.textContent = "답안 확인됨"; showExplain(); renderScore(); };
+    wrap.append(ta, b); box.append(wrap);
+    if (a.done) showExplain();
+  }
+  box.append(feedback);
+  return box;
+}
+
+/* ---------- files ---------- */
+function renderFiles() {
+  const f = $("files"); f.replaceChildren();
+  attachments.forEach((a, i) => {
+    const c = el("span", "chip"); c.append(el("span", null, (a.kind === "image" ? "사진 · " : "") + a.name));
+    const x = el("button", null, "×"); x.setAttribute("aria-label", a.name + " 빼기");
+    x.onclick = () => { attachments.splice(i, 1); renderFiles(); };
+    c.append(x); f.append(c);
+  });
+}
+async function pdfText(file) {
+  if (!window.pdfjsLib) throw new Error("PDF를 읽을 수 없어요");
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  let out = "";
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    out += tc.items.map(it => it.str).join(" ") + "\n\n";
+  }
+  return out;
+}
+async function addFiles(list) {
+  for (const file of list) {
+    try {
+      if (file.type.startsWith("image/")) attachments.push({ name: file.name, kind: "image", blob: file });
+      else if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+        setStatus(file.name + " 읽는 중…");
+        const text = await pdfText(file);
+        if (!text.trim()) throw new Error("글자가 없는 PDF예요. 페이지를 사진으로 올려 주세요.");
+        attachments.push({ name: file.name, kind: "text", text });
+      } else attachments.push({ name: file.name, kind: "text", text: await file.text() });
+      setStatus("");
+    } catch (e) { setStatus(file.name + ": " + (e.message || "읽지 못했어요"), true); }
+  }
+  renderFiles();
+}
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+$("file").onchange = (e) => { addFiles([...e.target.files]); e.target.value = ""; };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles([...e.dataTransfer.files]); };
+
+/* ---------- generate ---------- */
+function setStatus(msg, err) { const s = $("status"); s.textContent = msg; s.classList.toggle("err", !!err); }
+
+const ERR = {
+  bad_key: "API 키가 올바르지 않아요. 다시 확인해 주세요.",
+  network: "인터넷 연결을 확인해 주세요.",
+  sampling_disabled: "이 계정에서는 Claude를 쓸 수 없어요.",
+  rate_limited: "요청이 많아요. 잠시 후 다시 눌러 주세요.",
+  session_expired: "다시 로그인한 뒤 시도해 주세요.",
+  prompt_too_large: "자료가 너무 길어요. 일부만 넣어 주세요.",
+  image_rejected: "사진을 읽지 못했어요. 다른 파일로 시도해 주세요.",
+  images_unavailable: "여기서는 사진을 보낼 수 없어요. 텍스트로 넣어 주세요.",
+  refused: "이 자료로는 문제를 만들 수 없었어요.",
+  invalid_json: "결과 형식이 깨졌어요. 한 번 더 눌러 주세요.",
+  empty_completion: "결과가 비어 있어요. 자료를 줄여 다시 시도해 주세요."
+};
+
+function buildPrompt(material, hasImages) {
+  return `너는 한국의 숙련된 교사다. 아래 학습 자료를 정리하고, 자료 내용만으로 풀 수 있는 문제 8개를 만들어라.
+
+규칙
+- 모든 내용은 한국어로 쓴다.
+- 정리: 제목, 2~3문장 개요, 3~6개 소단원(각 2~5개 핵심 포인트), 핵심 용어 3~8개.
+- 문제 8개는 난이도 순서: 1~2번 "하"(기본 개념 확인), 3~4번 "중"(이해·적용), 5~6번 "상"(여러 개념 연결·추론), 7~8번 "최상"(낯선 상황 적용, 다단계 추론, 함정 선지). 뒤로 갈수록 확실히 어려워야 한다.
+- 각 난이도마다 객관식("mc") 1개와 서술형("short") 1개를 섞는 것을 기본으로 한다.
+- 객관식은 선지 4~5개, 정답은 하나, answer는 0부터 시작하는 정답 선지 번호. 오답 선지도 그럴듯하게.
+- 서술형 answer는 모범 답안 문자열.
+- explanation에는 왜 그것이 답인지 자료 근거를 들어 설명한다.
+${hasImages ? "- 첨부된 사진은 학습 자료의 일부다. 사진 속 글과 그림도 자료로 사용한다.\n" : ""}
+다음 JSON 하나로만 답하라:
+{"title": string, "overview": string, "sections": [{"heading": string, "points": [string]}], "keyTerms": [{"term": string, "def": string}], "questions": [{"level": "하"|"중"|"상"|"최상", "type": "mc"|"short", "question": string, "choices": [string] (mc만), "answer": number|string, "explanation": string}]}
+
+학습 자료
+"""
+${material}
+"""`;
+}
+
+$("go").onclick = async () => {
+  const typed = $("material").value.trim();
+  const texts = attachments.filter(a => a.kind === "text").map(a => "[" + a.name + "]\n" + a.text);
+  const images = attachments.filter(a => a.kind === "image").map(a => a.blob);
+  let material = [typed, ...texts].filter(Boolean).join("\n\n").slice(0, 60000);
+  if (!material && !images.length) { setStatus("자료를 붙여넣거나 파일을 올려 주세요.", true); $("material").focus(); return; }
+  if (!material) material = "(첨부된 사진 참고)";
+
+  const key = $("apikey").value.trim();
+  if (!key) { setStatus("API 키를 먼저 입력해 주세요.", true); $("keybox").open = true; $("apikey").focus(); return; }
+
+  ctl = new AbortController();
+  $("go").disabled = true; $("stop").hidden = false;
+  setStatus("자료를 읽고 있어요… (보통 30초~1분)");
+  try {
+    const res = await callClaude(key, buildPrompt(material, images.length > 0), images, ctl.signal);
+    if (!res || !Array.isArray(res.questions) || !res.questions.length) throw { code: "invalid_json" };
+    res.questions = res.questions.slice(0, 8).map(q => ({
+      ...q, type: q.type === "mc" && Array.isArray(q.choices) && q.choices.length ? "mc" : "short",
+      answer: q.type === "mc" ? Number(q.answer) : String(q.answer ?? "")
+    }));
+    data = res; answers = {};
+    try { localStorage.setItem("study-last", JSON.stringify(res)); } catch (e) {}
+    render(); showTab("sum");
+    setStatus("완료! ‘문제 8’ 탭에서 풀어 보세요.");
+  } catch (e) {
+    if (e?.code === "cancelled") setStatus("중지했어요.");
+    else setStatus(ERR[e?.code] || (e?.message ? "오류: " + e.message : "일시적인 오류예요. 다시 눌러 주세요."), true);
+  } finally {
+    $("go").disabled = false; $("stop").hidden = true; ctl = null;
+  }
+};
+$("stop").onclick = () => ctl?.abort();
+
+const MODEL = "claude-sonnet-5-5";
+try { $("apikey").value = localStorage.getItem("study-apikey") || ""; } catch (e) {}
+$("apikey").addEventListener("change", () => { try { localStorage.setItem("study-apikey", $("apikey").value.trim()); } catch (e) {} });
+if (!$("apikey").value) $("keybox").open = true;
+
+function toBase64(blob) {
+  return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
+}
+function parseJSON(text) {
+  try { return JSON.parse(text); } catch (e) {}
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence) { try { return JSON.parse(fence[1]); } catch (e) {} }
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch (e) {} }
+  throw { code: "invalid_json" };
+}
+async function callClaude(key, prompt, images, signal) {
+  const content = [];
+  for (const img of images) {
+    const type = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(img.type) ? img.type : null;
+    if (!type) throw { code: "image_rejected" };
+    content.push({ type: "image", source: { type: "base64", media_type: type, data: await toBase64(img) } });
+  }
+  content.push({ type: "text", text: prompt + "\n\nJSON 외의 다른 글은 쓰지 마라." });
+  let r;
+  try {
+    r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", signal,
+      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: MODEL, max_tokens: 16000, messages: [{ role: "user", content }] })
+    });
+  } catch (e) { if (e.name === "AbortError") throw { code: "cancelled" }; throw { code: "network" }; }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const msg = body?.error?.message || "";
+    if (r.status === 401) throw { code: "bad_key" };
+    if (r.status === 429) throw { code: "rate_limited" };
+    if (r.status === 413 || /too long|too large/i.test(msg)) throw { code: "prompt_too_large" };
+    throw { code: "api", message: msg || ("HTTP " + r.status) };
+  }
+  const text = (body.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+  if (!text.trim()) throw { code: "empty_completion" };
+  return parseJSON(text);
+}
+
+render();
+</script>
+
+</body>
+</html>
