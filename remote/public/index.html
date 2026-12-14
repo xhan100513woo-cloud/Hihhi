@@ -67,10 +67,19 @@
     </div>
     <div id="controlBar" class="control-bar" hidden>
       <form id="typeForm" class="row">
-        <input id="typeInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="여기에 쓰면 PC에 입력돼요 (한글 가능)">
+        <input id="typeInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="여기에 쓰면 상대에게 입력돼요 (한글 가능)">
         <button class="primary">입력</button>
       </form>
-      <div class="keys">
+      <div class="keys" data-os="android" hidden>
+        <button data-key="back">◀ 뒤로</button>
+        <button data-key="home">● 홈</button>
+        <button data-key="recents">■ 최근 앱</button>
+        <button data-key="notifications">알림</button>
+        <button data-key="enter">Enter</button>
+        <button data-key="backspace">⌫</button>
+        <button data-hotkey="mod,v">붙여넣기</button>
+      </div>
+      <div class="keys" data-os="pc">
         <button data-key="enter">Enter</button>
         <button data-key="backspace">⌫</button>
         <button data-key="esc">Esc</button>
@@ -87,7 +96,8 @@
         <button data-key="win">시작</button>
         <button data-key="delete">Del</button>
       </div>
-      <p class="hint small gesture-help">탭: 클릭 · 길게 누르기: 우클릭 · 길게 누른 채 끌기: 드래그 · 두 손가락 위아래: 스크롤 · 두 손가락 벌리기: 확대 · 확대 후 한 손가락: 화면 이동</p>
+      <p class="hint small gesture-help" data-os="pc">탭: 클릭 · 길게 누르기: 우클릭 · 길게 누른 채 끌기: 드래그 · 두 손가락 위아래: 스크롤 · 두 손가락 벌리기: 확대 · 확대 후 한 손가락: 화면 이동</p>
+      <p class="hint small gesture-help" data-os="android" hidden>탭: 터치 · 끌기: 스와이프 · 길게 누르기: 길게 터치 · 두 손가락 벌리기: 확대 (확대 중에는 한 손가락으로 화면 이동). 글자는 상대 폰에서 입력칸을 누른 뒤 위 입력창으로 보내세요.</p>
     </div>
   </div>
   <aside class="side">

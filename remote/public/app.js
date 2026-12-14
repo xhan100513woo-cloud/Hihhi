@@ -92,7 +92,7 @@ function hideRequest() { incoming = null; $("modal").hidden = true; }
 $("rejectBtn").onclick = () => { signal({ type: "reject", to: incoming }); hideRequest(); };
 $("acceptBtn").onclick = async () => {
   const from = incoming, name = incomingName; hideRequest();
-  if (!navigator.mediaDevices?.getDisplayMedia) { alert("이 브라우저는 화면 공유를 지원하지 않아요. PC용 Chrome·Edge·Firefox를 써 주세요."); return signal({ type: "reject", to: from }); }
+  if (!navigator.mediaDevices?.getDisplayMedia) { alert("이 브라우저는 화면 공유를 지원하지 않아요. PC는 Chrome·Edge·Firefox를, 안드로이드 폰은 ‘원격 화면 공유’ 앱을 써 주세요."); return signal({ type: "reject", to: from }); }
   try {
     localStream = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: 30, cursor: "always", displaySurface: "monitor" }, audio: true, monitorTypeSurfaces: "include",
@@ -227,7 +227,7 @@ let rx = null;
 function onText(m) {
   if (m.t === "chat") addChat("them", m.text);
   else if (m.t === "input" && role === "host") forwardInput(m.e);
-  else if (m.t === "control" && role === "viewer") setViewerControl(!!m.on);
+  else if (m.t === "control" && role === "viewer") setViewerControl(!!m.on, m.os);
   else if (m.t === "file-start") rx = { ...m, parts: [], got: 0, el: fileItem(`⬇ ${m.name}`, m.size) };
   else if (m.t === "file-end" && rx) {
     const url = URL.createObjectURL(new Blob(rx.parts, { type: rx.mime || "application/octet-stream" }));
@@ -342,10 +342,12 @@ $("copyMacCmd").onclick = () => { $("macCmd").select(); navigator.clipboard?.wri
 /* ---------- 원격 조작: 보는 쪽 (터치·마우스·키보드 → 신호) ---------- */
 const wrap = document.querySelector(".video-wrap");
 const video = $("video");
-let viewerControl = false;
+let viewerControl = false, remoteOs = "pc";
 const sendInput = (e) => viewerControl && sendDc({ t: "input", e });
 
-function setViewerControl(on) {
+function setViewerControl(on, os) {
+  remoteOs = os === "android" ? "android" : "pc";
+  for (const el of $("controlBar").querySelectorAll("[data-os]")) el.hidden = el.dataset.os !== remoteOs;
   if (on && !viewerControl) addChat("sys", "상대가 원격 조작을 허용했어요. 화면을 눌러 조작해 보세요.");
   else if (!on && viewerControl) addChat("sys", "원격 조작이 꺼졌어요.");
   viewerControl = on;
@@ -433,7 +435,13 @@ wrap.addEventListener("pointermove", (e) => {
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (g.n === 1) {
     const far = Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > SLOP;
-    if (g.mode === "pending" && far) { clearTimeout(g.timer); g.mode = "pan"; }
+    if (g.mode === "pending" && far) {
+      clearTimeout(g.timer);
+      if (remoteOs === "android" && viewerControl && view.s === 1 && g.p0) {
+        g.mode = "drag"; flushMove();
+        sendInput({ t: "down", b: "left", ...g.p0 });
+      } else g.mode = "pan";
+    }
     if (g.mode === "long" && far) {
       g.mode = "drag";
       const p = g.p0;
@@ -538,7 +546,8 @@ $("typeForm").addEventListener("submit", (e) => {
   if (s) sendInput({ t: "text", s });
   $("typeInput").value = "";
 });
-$("controlBar").querySelector(".keys").addEventListener("click", (e) => {
+$("controlBar").addEventListener("click", (e) => {
+  if (!e.target.closest(".keys")) return;
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.key) sendInput({ t: "key", k: b.dataset.key });
