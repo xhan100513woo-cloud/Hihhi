@@ -20,16 +20,16 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .card h2 { margin: 0 0 4px; font-size: 16px; }
 .hint { color: var(--muted); margin: 0 0 12px; }
 .small { font-size: 13px; margin: 12px 0 0; }
-.myid { display: flex; align-items: center; gap: 12px; }
-#myId { font-size: 34px; font-weight: 700; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+.highlight { border-color: var(--accent); }
+.block { display: block; width: 100%; margin-bottom: 8px; }
+#shareLink { color: var(--muted); font-size: 13px; }
 .note ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
 .note li { margin: 4px 0; }
 
 form { display: flex; gap: 8px; flex-wrap: wrap; }
 input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
 input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-#remoteId { flex: 1 1 160px; font-size: 18px; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
-#myName { flex: 1 1 120px; }
+#myName { flex: 1 1 160px; }
 button { border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; cursor: pointer; background: transparent; color: var(--text); }
 button:hover { border-color: var(--muted); }
 button:disabled { opacity: .5; cursor: default; }

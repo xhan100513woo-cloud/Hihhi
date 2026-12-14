@@ -32,17 +32,17 @@ function client(port) {
   const port = server.address().port;
   const host = await client(port), viewer = await client(port), other = await client(port);
 
-  assert.match(host.id, /^\d{9}$/);
+  assert.match(host.id, /^[\w-]{16}$/);
   assert.notStrictEqual(host.id, viewer.id);
 
-  viewer.send({ type: "request", to: "000000000" });
+  viewer.send({ type: "request", to: "nobody-here" });
   assert.match((await viewer.next("error")).text, /없어요/);
 
   viewer.send({ type: "request", to: viewer.id });
-  assert.match((await viewer.next("error")).text, /자기 자신/);
+  assert.match((await viewer.next("error")).text, /내가 만든 링크/);
 
   // 거절
-  viewer.send({ type: "request", to: host.id.replace(/(\d{3})/g, "$1 "), name: "테스터" });
+  viewer.send({ type: "request", to: host.id, name: "테스터" });
   await viewer.next("waiting");
   const req = await host.next("request");
   assert.strictEqual(req.from, viewer.id);
@@ -56,8 +56,10 @@ function client(port) {
   // 수락 → 중계
   viewer.send({ type: "request", to: host.id });
   await host.next("request");
-  host.send({ type: "accept", to: viewer.id });
-  assert.strictEqual((await viewer.next("accepted")).from, host.id);
+  host.send({ type: "accept", to: viewer.id, name: "호스트" });
+  const acc = await viewer.next("accepted");
+  assert.strictEqual(acc.from, host.id);
+  assert.strictEqual(acc.name, "호스트");
 
   // 연결 중인 사람에게 다른 요청
   other.send({ type: "request", to: host.id });

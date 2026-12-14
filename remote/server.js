@@ -2,6 +2,7 @@
 // 원격 화면 공유 서버: 정적 파일 + WebRTC 시그널링(WebSocket)
 // 화면·채팅·파일은 브라우저끼리 직접(P2P) 오가고, 서버는 연결 정보만 중계한다.
 const http = require("http");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { WebSocketServer } = require("ws");
@@ -21,12 +22,13 @@ const server = http.createServer((req, res) => {
   });
 });
 
-/** id → { ws, peer: 연결된 상대 id | null, pending: 접속 요청 보낸 상대 id | null } */
+/** 연결 키 → { ws, peer: 연결된 상대 키 | null, pending: 접속 요청 보낸 상대 키 | null } */
 const clients = new Map();
 
+// 화면에 보이지 않는 추측 불가능한 연결 키 (공유 링크 # 뒤에 들어간다)
 function newId() {
   let id;
-  do id = String(Math.floor(100000000 + Math.random() * 900000000));
+  do id = crypto.randomBytes(12).toString("base64url");
   while (clients.has(id));
   return id;
 }
@@ -38,16 +40,17 @@ const RELAY = new Set(["offer", "answer", "ice"]);
 function handle(id, msg) {
   const me = clients.get(id);
   if (!me || !msg || typeof msg.type !== "string") return;
-  const to = String(msg.to || "").replace(/\D/g, "");
+  const to = String(msg.to || "").replace(/[^\w-]/g, "").slice(0, 32);
+  const name = String(msg.name || "").trim().slice(0, 30);
 
   switch (msg.type) {
     case "request": { // 뷰어 → 호스트: 접속 요청
-      if (to === id) return send(id, { type: "error", text: "자기 자신에게는 접속할 수 없어요." });
+      if (to === id) return send(id, { type: "error", text: "내가 만든 링크예요. 이 링크는 상대에게 보내 주세요." });
       const target = clients.get(to);
-      if (!target) return send(id, { type: "error", text: "해당 ID의 사용자가 없어요. (상대가 페이지를 열어 둔 상태여야 해요)" });
+      if (!target) return send(id, { type: "error", text: "연결할 상대가 없어요. 상대가 페이지를 닫았거나 새로 고쳤다면 새 링크를 받아 주세요." });
       if (target.peer) return send(id, { type: "error", text: "상대가 이미 다른 사람과 연결 중이에요." });
       me.pending = to;
-      send(to, { type: "request", from: id, name: String(msg.name || "").slice(0, 30) });
+      send(to, { type: "request", from: id, name });
       return send(id, { type: "waiting", to });
     }
     case "cancel": {
@@ -63,7 +66,7 @@ function handle(id, msg) {
       if (msg.type === "accept") {
         if (me.peer) return send(to, { type: "rejected" });
         me.peer = to; viewer.peer = id;
-        send(to, { type: "accepted", from: id });
+        send(to, { type: "accepted", from: id, name });
       } else send(to, { type: "rejected" });
       return;
     }

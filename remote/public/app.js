@@ -1,17 +1,19 @@
 "use strict";
 // 원격 화면 공유 클라이언트
 // 공유하는 쪽(호스트): 요청 수락 → 화면 선택 → offer 생성
-// 보는 쪽(뷰어): ID 입력 → 요청 → 수락되면 offer 받아 answer
+// 보는 쪽(뷰어): 공유 링크 열기 → 연결 → 요청 → 수락되면 offer 받아 answer
 
 const $ = (id) => document.getElementById(id);
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
 const CHUNK = 16 * 1024;
 
 let ws, myId = null;
+// 공유 링크(#키)로 들어왔으면 그 상대에게 연결한다
+const joinKey = location.hash.slice(1).replace(/[^\w-]/g, "");
 let pc = null, dc = null, localStream = null, role = null, peerId = null;
 let pendingIce = [], statsTimer = null, incoming = null, sendQueue = Promise.resolve();
 
-const fmtId = (id) => String(id).replace(/(\d{3})(?=\d)/g, "$1 ");
+const shareUrl = (id) => `${location.origin}${location.pathname}#${id}`;
 const fmtSize = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 
 /* ---------- 시그널링 서버 ---------- */
@@ -21,7 +23,7 @@ function connectServer() {
   ws.onmessage = (e) => onSignal(JSON.parse(e.data));
   ws.onclose = () => {
     setStatus(false, "서버 연결 끊김 – 다시 연결 중…");
-    myId = null; $("myId").textContent = "--- --- ---";
+    myId = null; $("shareLink").value = "다시 연결 중…"; $("copyLink").disabled = true;
     if (pc) endSession("서버 연결이 끊어졌어요.");
     setTimeout(connectServer, 2000);
   };
@@ -36,14 +38,14 @@ function setStatus(on, text) {
 async function onSignal(m) {
   switch (m.type) {
     case "hello":
-      myId = m.id; $("myId").textContent = fmtId(m.id);
+      myId = m.id; $("shareLink").value = shareUrl(m.id); $("copyLink").disabled = false;
       setStatus(true, "준비됨"); break;
     case "error": showConnectMsg(m.text, true); setConnecting(false); break;
     case "waiting": showConnectMsg("상대가 수락하기를 기다리는 중…"); break;
     case "rejected": showConnectMsg("상대가 요청을 거절했어요.", true); setConnecting(false); break;
     case "request": showRequest(m.from, m.name); break;
     case "cancel": if (incoming === m.from) hideRequest(); break;
-    case "accepted": startViewer(m.from); break;
+    case "accepted": startViewer(m.from, m.name); break;
     case "offer": await onOffer(m.data); break;
     case "answer": await pc.setRemoteDescription(m.data); flushIce(); break;
     case "ice":
@@ -59,36 +61,42 @@ function flushIce() { for (const c of pendingIce) pc.addIceCandidate(c).catch(()
 function showConnectMsg(text, err) { $("connectMsg").textContent = text; $("connectMsg").className = "msg" + (err ? " err" : ""); }
 function setConnecting(on) { $("connectForm").querySelector("button").textContent = on ? "취소" : "연결"; $("connectForm").dataset.busy = on ? "1" : ""; }
 
-$("remoteId").addEventListener("input", (e) => { e.target.value = fmtId(e.target.value.replace(/\D/g, "").slice(0, 9)); });
+if (joinKey) { $("joinCard").hidden = false; $("viewCard").hidden = true; }
+$("myName").value = $("hostName").value = localStorage.getItem("name") || "";
+const myName = (field) => { const n = $(field).value.trim(); localStorage.setItem("name", n); return n; };
 $("connectForm").addEventListener("submit", (e) => {
   e.preventDefault();
   if ($("connectForm").dataset.busy) { signal({ type: "cancel" }); setConnecting(false); showConnectMsg("요청을 취소했어요."); return; }
-  const to = $("remoteId").value.replace(/\D/g, "");
-  if (to.length !== 9) return showConnectMsg("9자리 ID를 입력하세요.", true);
   if (!myId) return showConnectMsg("서버에 아직 연결되지 않았어요.", true);
   setConnecting(true);
-  signal({ type: "request", to, name: $("myName").value.trim() });
+  signal({ type: "request", to: joinKey, name: myName("myName") });
 });
-$("copyId").onclick = () => myId && navigator.clipboard?.writeText(myId).then(() => { $("copyId").textContent = "복사됨"; setTimeout(() => ($("copyId").textContent = "복사"), 1200); });
+$("shareLink").onclick = (e) => e.target.select();
+$("copyLink").onclick = async () => {
+  if (!myId) return;
+  try { await navigator.clipboard.writeText(shareUrl(myId)); } catch { $("shareLink").select(); document.execCommand("copy"); }
+  $("copyLink").textContent = "복사됨"; setTimeout(() => ($("copyLink").textContent = "링크 복사"), 1200);
+};
 
 /* ---------- 접속 요청 (호스트) ---------- */
+let incomingName = "";
 function showRequest(from, name) {
   if (pc || incoming) return signal({ type: "reject", to: from });
-  incoming = from;
-  $("modalText").textContent = `${name ? `“${name}” ` : ""}(ID ${fmtId(from)}) 님이 내 화면을 보려고 해요.`;
+  incoming = from; incomingName = name;
+  $("modalText").textContent = `${name ? `“${name}” 님이` : "이름 없는 사용자가"} 내 화면을 보려고 해요.`;
   $("modal").hidden = false;
 }
 function hideRequest() { incoming = null; $("modal").hidden = true; }
 
 $("rejectBtn").onclick = () => { signal({ type: "reject", to: incoming }); hideRequest(); };
 $("acceptBtn").onclick = async () => {
-  const from = incoming; hideRequest();
+  const from = incoming, name = incomingName; hideRequest();
   if (!navigator.mediaDevices?.getDisplayMedia) { alert("이 브라우저는 화면 공유를 지원하지 않아요. PC용 Chrome·Edge·Firefox를 써 주세요."); return signal({ type: "reject", to: from }); }
   try {
     localStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
   } catch { return signal({ type: "reject", to: from }); }
-  signal({ type: "accept", to: from });
-  startHost(from);
+  signal({ type: "accept", to: from, name: myName("hostName") });
+  startHost(from, name);
 };
 
 /* ---------- WebRTC ---------- */
@@ -100,9 +108,9 @@ function makePc() {
   };
 }
 
-async function startHost(viewer) {
+async function startHost(viewer, name) {
   role = "host"; peerId = viewer; openSession();
-  $("sessionTitle").textContent = `내 화면을 ${fmtId(viewer)} 님에게 공유 중`;
+  $("sessionTitle").textContent = `내 화면을 ${name ? `${name} 님에게` : "상대에게"} 공유 중`;
   $("video").srcObject = localStream;
   $("videoMsg").hidden = true;
   makePc();
@@ -116,10 +124,10 @@ async function startHost(viewer) {
   signal({ type: "offer", data: pc.localDescription });
 }
 
-function startViewer(host) {
+function startViewer(host, name) {
   role = "viewer"; peerId = host; setConnecting(false); showConnectMsg("");
   openSession();
-  $("sessionTitle").textContent = `${fmtId(host)} 님의 화면`;
+  $("sessionTitle").textContent = name ? `${name} 님의 화면` : "상대 화면";
   $("videoMsg").textContent = "상대가 화면을 고르는 중…"; $("videoMsg").hidden = false;
   $("fullscreenBtn").hidden = false;
 }
