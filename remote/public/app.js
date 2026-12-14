@@ -42,7 +42,8 @@ async function onSignal(m) {
       myId = m.id; $("shareLink").value = shareUrl(m.id); $("copyLink").disabled = false;
       setStatus(true, "준비됨"); break;
     case "error": showConnectMsg(m.text, true); setConnecting(false); break;
-    case "waiting": showConnectMsg("상대가 수락하기를 기다리는 중…"); break;
+    case "waiting": showConnectMsg($("joinPw").value ? "비밀번호 확인 중…" : "상대가 수락하기를 기다리는 중…"); break;
+    case "notice": showConnectMsg(m.text); break;
     case "rejected": showConnectMsg("상대가 요청을 거절했어요.", true); setConnecting(false); break;
     case "request": showRequest(m.from, m.name); break;
     case "cancel": if (incoming === m.from) hideRequest(); break;
@@ -62,7 +63,7 @@ function flushIce() { for (const c of pendingIce) pc.addIceCandidate(c).catch(()
 function showConnectMsg(text, err) { $("connectMsg").textContent = text; $("connectMsg").className = "msg" + (err ? " err" : ""); }
 function setConnecting(on) { $("connectForm").querySelector("button").textContent = on ? "취소" : "연결"; $("connectForm").dataset.busy = on ? "1" : ""; }
 
-if (joinKey) { $("joinCard").hidden = false; $("viewCard").hidden = true; }
+if (joinKey) { $("joinCard").hidden = false; $("viewCard").hidden = true; $("joinPw").value = sessionStorage.getItem("pw:" + joinKey) || ""; }
 $("myName").value = $("hostName").value = localStorage.getItem("name") || "";
 const myName = (field) => { const n = $(field).value.trim(); localStorage.setItem("name", n); return n; };
 $("connectForm").addEventListener("submit", (e) => {
@@ -70,7 +71,9 @@ $("connectForm").addEventListener("submit", (e) => {
   if ($("connectForm").dataset.busy) { signal({ type: "cancel" }); setConnecting(false); showConnectMsg("요청을 취소했어요."); return; }
   if (!myId) return showConnectMsg("서버에 아직 연결되지 않았어요.", true);
   setConnecting(true);
-  signal({ type: "request", to: joinKey, name: myName("myName") });
+  const pw = $("joinPw").value;
+  if (pw) sessionStorage.setItem("pw:" + joinKey, pw); else sessionStorage.removeItem("pw:" + joinKey);
+  signal({ type: "request", to: joinKey, name: myName("myName"), pw });
 });
 $("shareLink").onclick = (e) => e.target.select();
 $("copyLink").onclick = async () => {

@@ -80,6 +80,33 @@ function client(port) {
   other.send({ type: "request", to: host.id });
   await host.next("request");
 
+  // 비밀번호 전달 + 안내 문구
+  const pwHost = await client(port), pwViewer = await client(port);
+  pwViewer.send({ type: "request", to: pwHost.id, name: "v", pw: "1234" });
+  assert.strictEqual((await pwHost.next("request")).pw, "1234");
+  pwHost.send({ type: "notice", to: pwViewer.id, text: "비밀번호가 틀렸어요" });
+  assert.strictEqual((await pwViewer.next("notice")).text, "비밀번호가 틀렸어요");
+  other.send({ type: "notice", to: pwViewer.id, text: "spoof" }); // 요청 대상이 아니면 전달 안 됨
+
+  // 고정 링크: 같은 key 로 다시 붙으면 같은 id, 다른 key 면 새 id
+  const fixed = "Fixed_Link_ID_123456", key = "secret-key-abcdefghij";
+  const withId = (k) => new Promise((resolve) => {
+    const w = new WebSocket(`ws://localhost:${port}/ws?id=${fixed}&key=${k}`);
+    w.on("message", (raw) => { const m = JSON.parse(raw); if (m.type === "hello") resolve({ w, id: m.id }); });
+  });
+  const a1 = await withId(key);
+  assert.strictEqual(a1.id, fixed);
+  const thief = await withId("other-key-zzzzzzzzzzzz");
+  assert.notStrictEqual(thief.id, fixed);
+  const a2 = await withId(key); // 앱 재연결
+  assert.strictEqual(a2.id, fixed);
+  await new Promise((r) => (a1.w.readyState === 3 ? r() : a1.w.on("close", r)));
+  const v2 = await client(port);
+  v2.send({ type: "request", to: fixed });
+  const got = await new Promise((r) => a2.w.on("message", (raw) => { const m = JSON.parse(raw); if (m.type === "request") r(m); }));
+  assert.strictEqual(got.from, v2.id);
+  a1.w.close(); thief.w.close();
+
   // 정적 파일 + 경로 탈출 차단
   const get = (p) => new Promise((r) => require("http").get({ port, path: p }, (res) => r(res.statusCode)));
   assert.strictEqual(await get("/"), 200);

@@ -76,7 +76,8 @@ function handle(id, msg) {
       if (!target) return send(id, { type: "error", text: "연결할 상대가 없어요. 상대가 페이지를 닫았거나 새로 고쳤다면 새 링크를 받아 주세요." });
       if (target.peer) return send(id, { type: "error", text: "상대가 이미 다른 사람과 연결 중이에요." });
       me.pending = to;
-      send(to, { type: "request", from: id, name });
+      // pw: 무인 접속 비밀번호 (앱이 확인한다)
+      send(to, { type: "request", from: id, name, pw: String(msg.pw || "").slice(0, 64) });
       return send(id, { type: "waiting", to });
     }
     case "cancel": {
@@ -94,6 +95,11 @@ function handle(id, msg) {
         me.peer = to; viewer.peer = id;
         send(to, { type: "accepted", from: id, name });
       } else send(to, { type: "rejected" });
+      return;
+    }
+    case "notice": { // 호스트 → 요청 중인 뷰어에게 안내 문구
+      const viewer = clients.get(to);
+      if (viewer && viewer.pending === id) send(to, { type: "notice", text: String(msg.text || "").slice(0, 200) });
       return;
     }
     case "hangup": return hangup(id);
@@ -115,14 +121,32 @@ function hangup(id) {
 }
 
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 256 * 1024 });
-wss.on("connection", (ws) => {
-  const id = newId();
-  clients.set(id, { ws, peer: null, pending: null });
+// 앱은 고정 링크를 쓰려고 ?id=…&key=… 로 자기 키를 다시 쓴다.
+// 같은 key 로 다시 붙으면 예전 연결을 대신하고, 다른 key 가 쓰고 있으면 새 키를 준다.
+const KEY_RE = /^[\w-]{16,64}$/;
+function claimId(req) {
+  let q;
+  try { q = new URL(req.url, "http://x").searchParams; } catch { return null; }
+  const id = q.get("id"), key = q.get("key");
+  if (!id || !key || !/^[\w-]{16,32}$/.test(id) || !KEY_RE.test(key)) return null;
+  const old = clients.get(id);
+  if (old) {
+    if (old.key !== key) return null;
+    hangup(id); clients.delete(id);
+    old.ws.terminate();
+  }
+  return { id, key };
+}
+
+wss.on("connection", (ws, req) => {
+  const claim = claimId(req);
+  const id = claim ? claim.id : newId();
+  clients.set(id, { ws, peer: null, pending: null, key: claim ? claim.key : null });
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
   ws.send(JSON.stringify({ type: "hello", id }));
   ws.on("message", (raw) => { let m; try { m = JSON.parse(raw); } catch { return; } handle(id, m); });
-  ws.on("close", () => { hangup(id); clients.delete(id); });
+  ws.on("close", () => { if (clients.get(id)?.ws === ws) { hangup(id); clients.delete(id); } });
 });
 
 // 끊긴 연결 정리

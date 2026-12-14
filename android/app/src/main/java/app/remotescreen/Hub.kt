@@ -13,6 +13,8 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 
 /**
@@ -33,6 +35,7 @@ object Hub {
     private val main = Handler(Looper.getMainLooper())
     private val http = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
     private lateinit var app: Context
+    private val prefs by lazy { app.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     private var ws: WebSocket? = null
     private var reconnect: Runnable? = null
 
@@ -47,6 +50,59 @@ object Hub {
     var peerId: String? = null; private set
     /** 사용자가 "원격 조작 허용"을 켰는지 */
     var controlAllowed = false
+
+    /** 무인 접속이 켜져 있는지 (화면 캡처를 계속 유지하고, 비밀번호가 맞으면 바로 연결) */
+    var unattended = false; private set
+    private var failCount = 0
+    private var lockUntil = 0L
+
+    /** 고정 링크용 키 (앱을 다시 켜도 링크가 같도록 폰에 저장) */
+    private fun linkId(): Pair<String, String> {
+        var id = prefs.getString("linkId", null)
+        var key = prefs.getString("linkKey", null)
+        if (id == null || key == null) {
+            id = randomToken(12); key = randomToken(24)
+            prefs.edit().putString("linkId", id).putString("linkKey", key).apply()
+        }
+        return id to key
+    }
+    private fun randomToken(bytes: Int): String {
+        val b = ByteArray(bytes).also { SecureRandom().nextBytes(it) }
+        return android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+    }
+
+    /** 링크를 새로 만든다 (예전 링크로는 더 이상 접속 안 됨) */
+    fun newLink() {
+        prefs.edit().remove("linkId").remove("linkKey").apply()
+        if (siteUrl.isNotEmpty()) connect(siteUrl)
+    }
+
+    // ---------- 무인 접속 비밀번호 (폰 안에만 저장, 해시로) ----------
+    private fun hash(pw: String): String {
+        val salt = prefs.getString("pwSalt", null) ?: randomToken(16).also { prefs.edit().putString("pwSalt", it).apply() }
+        val d = MessageDigest.getInstance("SHA-256").digest((salt + pw).toByteArray(Charsets.UTF_8))
+        return d.joinToString("") { "%02x".format(it) }
+    }
+    val hasPassword get() = prefs.getString("pwHash", null) != null
+    fun setPassword(pw: String) {
+        prefs.edit().remove("pwSalt").apply()
+        prefs.edit().putString("pwHash", hash(pw)).apply()
+        failCount = 0; lockUntil = 0
+    }
+    private fun checkPassword(pw: String): Boolean {
+        val saved = prefs.getString("pwHash", null) ?: return false
+        return MessageDigest.isEqual(saved.toByteArray(), hash(pw).toByteArray())
+    }
+
+    var unattendedControl: Boolean
+        get() = prefs.getBoolean("unattendedControl", true)
+        set(v) { prefs.edit().putBoolean("unattendedControl", v).apply() }
+
+    fun setUnattended(on: Boolean) {
+        if (unattended == on) return
+        unattended = on
+        setState(serverState)
+    }
 
     val shareLink: String? get() = myId?.let { "$siteUrl/#$it" }
 
@@ -72,7 +128,8 @@ object Hub {
         siteUrl = url
         disconnect()
         setState("서버에 연결 중…")
-        val wsUrl = url.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/ws"
+        val (id, key) = linkId()
+        val wsUrl = url.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/ws?id=$id&key=$key"
         ws = http.newWebSocket(Request.Builder().url(wsUrl).build(), object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 main.post { if (webSocket == ws) onSignal(JSONObject(text)) }
@@ -96,7 +153,7 @@ object Hub {
     private fun onClosed(msg: String) {
         ws = null
         myId = null
-        ShareService.stop(app, notifyPeer = false)
+        ShareService.instance?.endPeer(false)
         setState("$msg – 다시 연결 중…")
         reconnect = Runnable { if (siteUrl.isNotEmpty()) connect(siteUrl) }.also { main.postDelayed(it, 3000) }
     }
@@ -115,12 +172,28 @@ object Hub {
                 if (peerId != null || pendingFrom != null) { send("reject") { put("to", from) }; return }
                 pendingFrom = from
                 pendingName = m.optString("name")
+                val pw = m.optString("pw")
+                if (unattended && ShareService.instance != null && pw.isNotEmpty()) {
+                    val now = System.currentTimeMillis()
+                    if (now < lockUntil) {
+                        send("notice") { put("to", from); put("text", "비밀번호를 여러 번 틀려서 잠시 막혔어요. 상대가 직접 수락하기를 기다리는 중…") }
+                    } else if (checkPassword(pw)) {
+                        failCount = 0
+                        autoAccept()
+                        return
+                    } else {
+                        failCount++
+                        if (failCount >= 5) { lockUntil = now + 10 * 60_000; failCount = 0 }
+                        send("notice") { put("to", from); put("text", "비밀번호가 틀렸어요. 상대가 직접 수락하기를 기다리는 중…") }
+                        notify("비밀번호가 틀린 접속 시도", "${pendingName.ifEmpty { "누군가" }} – 모르는 사람이면 거절하세요")
+                    }
+                }
                 showRequestNotification()
                 listener?.onRequest(from, pendingName)
             }
             "cancel" -> if (pendingFrom == m.optString("from")) { clearRequest(); listener?.onStateChanged() }
             "answer", "ice" -> ShareService.instance?.onSignal(m)
-            "hangup" -> ShareService.stop(app, notifyPeer = false)
+            "hangup" -> ShareService.instance?.endPeer(false) ?: sessionEnded()
             "error" -> setState("오류: ${m.optString("text")}")
         }
     }
@@ -147,6 +220,16 @@ object Hub {
         return from
     }
 
+    /** 비밀번호가 맞음 → 수락 없이 바로 연결 */
+    private fun autoAccept() {
+        val name = pendingName
+        accepted(prefs.getString("name", "") ?: "")
+        controlAllowed = unattendedControl && ControlService.instance != null
+        ShareService.instance?.startPeer()
+        notify("무인 접속으로 연결됨", "${name.ifEmpty { "상대" }} 님이 비밀번호로 접속했어요")
+        main.post { listener?.onStateChanged() }
+    }
+
     fun sessionEnded() {
         peerId = null
         controlAllowed = false
@@ -158,6 +241,15 @@ object Hub {
     fun setState(s: String) {
         serverState = s
         main.post { listener?.onStateChanged() }
+    }
+
+    private fun notify(title: String, text: String) {
+        val open = PendingIntent.getActivity(app, 1, Intent(app, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val n = android.app.Notification.Builder(app, CH_REQUEST)
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setContentTitle(title).setContentText(text)
+            .setContentIntent(open).setAutoCancel(true).build()
+        runCatching { app.getSystemService(NotificationManager::class.java).notify(3, n) }
     }
 
     private fun showRequestNotification() {

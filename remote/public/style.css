@@ -30,7 +30,7 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 form { display: flex; gap: 8px; flex-wrap: wrap; }
 input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
 input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-#myName { flex: 1 1 160px; }
+#myName, #joinPw { flex: 1 1 160px; }
 button { border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; cursor: pointer; background: transparent; color: var(--text); }
 button:hover { border-color: var(--muted); }
 button:disabled { opacity: .5; cursor: default; }
