@@ -52,7 +52,7 @@ class ShareService : Service() {
         private const val NOTI_ID = 1
         private const val ACTION_STOP = "stop"
         private const val ACTION_END_PEER = "end_peer"
-        private const val MAX_SIDE = 1280
+        private const val MAX_SIDE = 1600
         private const val IDLE_SIDE = 160
 
         @Volatile var instance: ShareService? = null; private set
@@ -219,7 +219,8 @@ class ShareService : Service() {
         self = pc
         this.pc = pc
         applyCaptureSize()
-        pc.addTrack(track, listOf("screen"))
+        val sender = pc.addTrack(track, listOf("screen"))
+        tuneSender(sender)
         dc = pc.createDataChannel("data", DataChannel.Init()).also { it.registerObserver(channelObserver(it)) }
         refreshNotification()
 
@@ -361,6 +362,20 @@ class ShareService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyCaptureSize()
+    }
+
+    /** 화질을 또렷하게: 비트레이트를 높이고, 화면이 바빠도 해상도를 유지(글자 뭉개짐 방지) */
+    private fun tuneSender(sender: org.webrtc.RtpSender) {
+        runCatching {
+            val p = sender.parameters
+            p.degradationPreference = org.webrtc.RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+            for (e in p.encodings) {
+                e.maxBitrateBps = 8_000_000      // 최대 8Mbps
+                e.minBitrateBps = 1_000_000
+                e.maxFramerate = 30
+            }
+            sender.parameters = p
+        }
     }
 
     /** 전체 종료. 어느 스레드에서 불려도 메인 스레드에서 정리한다 (WebRTC 콜백 안에서 dispose 하면 멈춘다) */
