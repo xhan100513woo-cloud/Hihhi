@@ -30,7 +30,11 @@ import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity(), Hub.Listener {
-    companion object { private const val REQ_CAPTURE = 1 }
+    companion object {
+        private const val REQ_CAPTURE = 1
+        /** 기본 서버 (Render에 배포한 원격 화면 공유 사이트) */
+        const val DEFAULT_SITE = "https://remote-screen-xpwb.onrender.com"
+    }
 
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
     private lateinit var siteInput: EditText
@@ -52,11 +56,11 @@ class MainActivity : Activity(), Hub.Listener {
         super.onCreate(savedInstanceState)
         Hub.init(this)
         setContentView(buildUi())
-        siteInput.setText(prefs.getString("site", ""))
+        siteInput.setText(prefs.getString("site", DEFAULT_SITE))
         nameInput.setText(prefs.getString("name", ""))
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
-        val site = prefs.getString("site", "") ?: ""
+        val site = prefs.getString("site", DEFAULT_SITE) ?: DEFAULT_SITE
         if (site.isNotEmpty() && Hub.siteUrl.isEmpty()) Hub.connect(site)
     }
 
@@ -92,8 +96,8 @@ class MainActivity : Activity(), Hub.Listener {
         status = TextView(this).apply { textSize = 14f; setPadding(0, dp(4), 0, 0) }
         col.addView(status)
 
-        col.addView(title("1. 사이트 주소"))
-        col.addView(hint("원격 화면 공유 사이트 주소를 입력하세요. (예: https://my-remote.up.railway.app)"))
+        col.addView(title("1. 서버"))
+        col.addView(hint("기본 서버가 들어 있어요. 바꿀 필요 없어요. (처음 연결은 서버가 깨어나느라 1분쯤 걸릴 수 있어요)"))
         siteInput = EditText(this).apply { hint = "https://…"; inputType = InputType.TYPE_TEXT_VARIATION_URI; isSingleLine = true }
         col.addView(row(siteInput, button("연결") { connectSite() }))
         nameInput = EditText(this).apply { hint = "내 이름 (상대에게 보여요, 선택)"; isSingleLine = true }
