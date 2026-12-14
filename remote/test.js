@@ -87,6 +87,20 @@ function client(port) {
   assert.notStrictEqual(await get("/../server.js"), 200);
   assert.notStrictEqual(await get("/%2e%2e/server.js"), 200);
 
+  // 도우미 스크립트에 사이트 주소가 들어가는지 + 이상한 Host 거부
+  const fetchText = (p, headers) => new Promise((r) => require("http").get({ port, path: p, headers }, (res) => {
+    let b = ""; res.on("data", (d) => (b += d)); res.on("end", () => r({ status: res.statusCode, body: b }));
+  }));
+  const bat = await fetchText("/download/start-windows.bat", { Host: "remote.example.com", "X-Forwarded-Proto": "https" });
+  assert.strictEqual(bat.status, 200);
+  assert.ok(bat.body.includes('set "SITE=https://remote.example.com"'));
+  assert.ok(!bat.body.includes("__SITE__"));
+  assert.ok(/\r\n/.test(bat.body) && !/[^\r]\n/.test(bat.body));
+  const sh = await fetchText("/download/start.sh", { Host: "localhost:8080" });
+  assert.ok(sh.body.includes('SITE="http://localhost:8080"'));
+  assert.strictEqual((await fetchText("/download/start.sh", { Host: 'evil";rm -rf ~;"' })).status, 400);
+  assert.strictEqual((await fetchText("/download/agent.py")).status, 200);
+
   console.log("모든 테스트 통과");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

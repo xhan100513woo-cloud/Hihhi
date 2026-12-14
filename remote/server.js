@@ -9,10 +9,36 @@ const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT) || 8080;
 const PUBLIC = path.join(__dirname, "public");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".py": "text/x-python; charset=utf-8" };
+
+// 도우미 실행 스크립트: 이 사이트 주소를 넣어서 내려준다 (도우미는 이 주소에서 온 연결만 받음)
+const SCRIPTS = {
+  "/download/start-windows.bat": { file: "start-windows.bat", type: "application/x-bat", crlf: true },
+  "/download/start.sh": { file: "start.sh", type: "text/x-shellscript; charset=utf-8" },
+};
+function siteOrigin(req) {
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+  const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host) || !/^https?$/.test(proto)) return null;
+  return `${proto}://${host}`;
+}
 
 const server = http.createServer((req, res) => {
-  const url = decodeURIComponent(req.url.split("?")[0]);
+  let url;
+  try { url = decodeURIComponent(req.url.split("?")[0]); } catch { res.writeHead(400); return res.end(); }
+  const script = SCRIPTS[url];
+  if (script) {
+    const origin = siteOrigin(req);
+    if (!origin) { res.writeHead(400); return res.end("bad host"); }
+    let text = fs.readFileSync(path.join(PUBLIC, "download", script.file), "utf8").replaceAll("__SITE__", origin);
+    if (script.crlf) text = text.replace(/\r?\n/g, "\r\n");
+    res.writeHead(200, {
+      "Content-Type": script.type,
+      "Content-Disposition": `attachment; filename="${script.file}"`,
+      "Cache-Control": "no-store",
+    });
+    return res.end(text);
+  }
   const file = path.normalize(path.join(PUBLIC, url === "/" ? "index.html" : url));
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {

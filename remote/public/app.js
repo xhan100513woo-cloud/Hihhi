@@ -2,6 +2,7 @@
 // 원격 화면 공유 클라이언트
 // 공유하는 쪽(호스트): 요청 수락 → 화면 선택 → offer 생성
 // 보는 쪽(뷰어): 공유 링크 열기 → 연결 → 요청 → 수락되면 offer 받아 answer
+// 원격 조작: 뷰어 입력 → 데이터 채널 → 호스트 브라우저 → 같은 PC의 도우미(127.0.0.1:47100) → 실제 마우스·키보드
 
 const $ = (id) => document.getElementById(id);
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
@@ -93,7 +94,9 @@ $("acceptBtn").onclick = async () => {
   const from = incoming, name = incomingName; hideRequest();
   if (!navigator.mediaDevices?.getDisplayMedia) { alert("이 브라우저는 화면 공유를 지원하지 않아요. PC용 Chrome·Edge·Firefox를 써 주세요."); return signal({ type: "reject", to: from }); }
   try {
-    localStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
+    localStream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 30, cursor: "always", displaySurface: "monitor" }, audio: true, monitorTypeSurfaces: "include",
+    });
   } catch { return signal({ type: "reject", to: from }); }
   signal({ type: "accept", to: from, name: myName("hostName") });
   startHost(from, name);
@@ -113,6 +116,7 @@ async function startHost(viewer, name) {
   $("sessionTitle").textContent = `내 화면을 ${name ? `${name} 님에게` : "상대에게"} 공유 중`;
   $("video").srcObject = localStream;
   $("videoMsg").hidden = true;
+  $("controlBtn").hidden = false;
   makePc();
   for (const t of localStream.getTracks()) {
     pc.addTrack(t, localStream);
@@ -130,6 +134,7 @@ function startViewer(host, name) {
   $("sessionTitle").textContent = name ? `${name} 님의 화면` : "상대 화면";
   $("videoMsg").textContent = "상대가 화면을 고르는 중…"; $("videoMsg").hidden = false;
   $("fullscreenBtn").hidden = false;
+  wrap.classList.add("zoomable");
 }
 
 async function onOffer(offer) {
@@ -173,6 +178,8 @@ function endSession(reason) {
   if (dc) dc.close();
   if (pc) pc.close();
   if (localStream) localStream.getTracks().forEach((t) => t.stop());
+  stopControl(); setViewerControl(false); resetView(); wrap.classList.remove("zoomable");
+  $("controlBtn").hidden = true;
   pc = dc = localStream = role = peerId = incoming = null; pendingIce = [];
   $("video").srcObject = null;
   $("fullscreenBtn").hidden = true;
@@ -182,7 +189,12 @@ function endSession(reason) {
   if (document.fullscreenElement) document.exitFullscreen();
 }
 
-$("fullscreenBtn").onclick = () => document.querySelector(".video-wrap").requestFullscreen?.();
+$("fullscreenBtn").onclick = async () => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  await document.querySelector(".stage").requestFullscreen?.().catch(() => {});
+  screen.orientation?.lock?.("landscape").catch(() => {});
+};
+if (!document.documentElement.requestFullscreen) $("fullscreenBtn").remove();
 
 /* ---------- 데이터 채널: 채팅 + 파일 ---------- */
 function setupChannel(ch) {
@@ -214,6 +226,8 @@ $("chatForm").addEventListener("submit", (e) => {
 let rx = null;
 function onText(m) {
   if (m.t === "chat") addChat("them", m.text);
+  else if (m.t === "input" && role === "host") forwardInput(m.e);
+  else if (m.t === "control" && role === "viewer") setViewerControl(!!m.on);
   else if (m.t === "file-start") rx = { ...m, parts: [], got: 0, el: fileItem(`⬇ ${m.name}`, m.size) };
   else if (m.t === "file-end" && rx) {
     const url = URL.createObjectURL(new Blob(rx.parts, { type: rx.mime || "application/octet-stream" }));
@@ -261,5 +275,274 @@ async function sendFile(file) {
   el.querySelector("i").style.width = "100%";
   el.firstChild.textContent += " 보내기 완료";
 }
+
+/* ---------- 원격 조작: 호스트 쪽 (도우미와 연결) ---------- */
+const AGENT_URL = "ws://127.0.0.1:47100";
+let agent = null, controlOn = false, agentStopping = false;
+const sendDc = (m) => dc && dc.readyState === "open" && dc.send(JSON.stringify(m));
+
+function setControlState(state) {
+  const b = $("controlBtn");
+  b.classList.toggle("on", state === "on");
+  b.textContent = state === "on" ? "🖱 원격 조작 끄기" : state === "connecting" ? "도우미 찾는 중…" : "🖱 원격 조작 허용";
+  b.disabled = state === "connecting";
+}
+
+function startControl() {
+  const settings = localStream?.getVideoTracks()[0]?.getSettings?.() || {};
+  if (settings.displaySurface && settings.displaySurface !== "monitor")
+    return showAgentHelp("원격 조작은 ‘전체 화면’을 공유할 때만 쓸 수 있어요. 연결을 끊고 다시 공유할 때 ‘전체 화면’을 골라 주세요.", true);
+  setControlState("connecting");
+  agentStopping = false;
+  let ok = false;
+  try { agent = new WebSocket(AGENT_URL); } catch { agent = null; setControlState("off"); return showAgentHelp(); }
+  agent.onopen = () => agent.send(JSON.stringify({ t: "hello" }));
+  agent.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.t === "info" && !ok) {
+      ok = controlOn = true;
+      setControlState("on");
+      $("agentModal").hidden = true;
+      sendDc({ t: "control", on: true });
+      addChat("sys", "원격 조작을 허용했어요. 상대가 이 PC를 조작할 수 있어요.");
+    }
+  };
+  agent.onclose = () => {
+    agent = null; controlOn = false;
+    setControlState("off");
+    sendDc({ t: "control", on: false });
+    if (ok) addChat("sys", "원격 조작이 꺼졌어요.");
+    else if (!agentStopping) showAgentHelp();
+  };
+}
+
+function stopControl() {
+  agentStopping = true;
+  if (agent) agent.close();
+}
+
+function forwardInput(e) {
+  if (!controlOn || !agent || agent.readyState !== 1 || !e || typeof e !== "object") return;
+  agent.send(JSON.stringify(e));
+}
+
+$("controlBtn").onclick = () => (agent ? stopControl() : startControl());
+
+function showAgentHelp(msg, only) {
+  $("agentMsg").textContent = msg || "이 PC에서 도우미 프로그램을 찾지 못했어요.";
+  $("agentModal").querySelector(".os").hidden = !!only;
+  $("agentRetry").hidden = !!only;
+  $("macCmd").value = `curl -fsSL ${location.origin}/download/start.sh | bash`;
+  $("agentModal").hidden = false;
+}
+$("agentClose").onclick = () => { $("agentModal").hidden = true; };
+$("agentRetry").onclick = () => { $("agentModal").hidden = true; if (!agent) startControl(); };
+$("copyMacCmd").onclick = () => { $("macCmd").select(); navigator.clipboard?.writeText($("macCmd").value).catch(() => document.execCommand("copy")); };
+
+/* ---------- 원격 조작: 보는 쪽 (터치·마우스·키보드 → 신호) ---------- */
+const wrap = document.querySelector(".video-wrap");
+const video = $("video");
+let viewerControl = false;
+const sendInput = (e) => viewerControl && sendDc({ t: "input", e });
+
+function setViewerControl(on) {
+  if (on && !viewerControl) addChat("sys", "상대가 원격 조작을 허용했어요. 화면을 눌러 조작해 보세요.");
+  else if (!on && viewerControl) addChat("sys", "원격 조작이 꺼졌어요.");
+  viewerControl = on;
+  wrap.classList.toggle("control", on);
+  $("controlBar").hidden = !on;
+  $("controlBadge").hidden = !on;
+}
+
+// 화면(손가락) 좌표 → 상대 화면 안의 비율(0~1). 확대·레터박스를 반영한다.
+function toNorm(cx, cy) {
+  const r = video.getBoundingClientRect(), vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return null;
+  const k = Math.min(r.width / vw, r.height / vh), w = vw * k, h = vh * k;
+  const x = (cx - r.left - (r.width - w) / 2) / w, y = (cy - r.top - (r.height - h) / 2) / h;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+  return { x: +x.toFixed(5), y: +y.toFixed(5) };
+}
+
+// 마우스 이동은 30ms에 한 번만 보낸다
+let moveTimer = null, moveNext = null;
+function sendMove(p) {
+  if (!p) return;
+  moveNext = p;
+  if (moveTimer) return;
+  sendInput({ t: "move", ...p }); moveNext = null;
+  moveTimer = setTimeout(() => { moveTimer = null; if (moveNext) sendMove(moveNext); }, 30);
+}
+function flushMove() { clearTimeout(moveTimer); moveTimer = null; if (moveNext) sendInput({ t: "move", ...moveNext }); moveNext = null; }
+
+// 확대/이동 (폰에서 작은 PC 화면을 크게 보기)
+const view = { s: 1, x: 0, y: 0 };
+function applyView() {
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  view.s = Math.min(5, Math.max(1, view.s));
+  view.x = Math.min(0, Math.max(W - W * view.s, view.x));
+  view.y = Math.min(0, Math.max(H - H * view.s, view.y));
+  video.style.transform = view.s === 1 ? "" : `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
+  $("zoomReset").hidden = view.s === 1;
+}
+function resetView() { view.s = 1; view.x = view.y = 0; applyView(); }
+$("zoomReset").addEventListener("pointerdown", (e) => { e.stopPropagation(); resetView(); });
+window.addEventListener("resize", applyView);
+video.addEventListener("resize", () => { if (video.videoWidth) wrap.style.setProperty("--ar", `${video.videoWidth} / ${video.videoHeight}`); applyView(); });
+
+// --- 터치 제스처 ---
+const pts = new Map();
+const capture = (id) => { try { wrap.setPointerCapture(id); } catch {} };
+let g = null, lastTap = null;
+const LONG = 450, SLOP = 10;
+const local = (p) => { const r = wrap.getBoundingClientRect(); return { x: p.x - r.left, y: p.y - r.top }; };
+const two = () => { const [a, b] = [...pts.values()]; return { c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+
+function tapAt(x, y, button, p0) {
+  let p = p0 || toNorm(x, y);
+  if (!p) return;
+  const now = Date.now();
+  // 빠른 두 번 탭은 같은 자리로 보내야 PC가 더블클릭으로 알아듣는다
+  if (button === "left" && lastTap && now - lastTap.t < 400 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30) p = lastTap.p;
+  lastTap = button === "left" ? { t: now, x, y, p } : null;
+  flushMove();
+  sendInput({ t: "click", b: button, ...p });
+}
+
+wrap.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse") return mouseDown(e);
+  if (!role || role !== "viewer") return;
+  capture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    g = { n: 1, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: Date.now(), mode: "pending", p0: toNorm(e.clientX, e.clientY) };
+    const cur = g;
+    g.timer = setTimeout(() => { if (cur.mode === "pending") { cur.mode = "long"; navigator.vibrate?.(25); } }, LONG);
+  } else if (pts.size === 2) {
+    if (g?.timer) clearTimeout(g.timer);
+    if (g?.mode === "drag") { flushMove(); const p = toNorm(g.lx, g.ly); if (p) sendInput({ t: "up", b: "left", ...p }); }
+    const { c, d } = two();
+    const lc = local(c);
+    g = { n: 2, c0: c, p0: toNorm(c.x, c.y), lc, d0: d, s0: view.s, px: (lc.x - view.x) / view.s, py: (lc.y - view.y) / view.s, t0: Date.now(), mode: "pending", acc: 0 };
+  }
+});
+
+wrap.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "mouse") return mouseMove(e);
+  if (!pts.has(e.pointerId) || !g) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (g.n === 1) {
+    const far = Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > SLOP;
+    if (g.mode === "pending" && far) { clearTimeout(g.timer); g.mode = "pan"; }
+    if (g.mode === "long" && far) {
+      g.mode = "drag";
+      const p = g.p0;
+      if (p) { sendInput({ t: "move", ...p }); sendInput({ t: "down", b: "left", ...p }); }
+    }
+    if (g.mode === "pan") { view.x += e.clientX - g.lx; view.y += e.clientY - g.ly; applyView(); }
+    if (g.mode === "drag") sendMove(toNorm(e.clientX, e.clientY));
+    g.lx = e.clientX; g.ly = e.clientY;
+  } else if (g.n === 2 && pts.size === 2) {
+    const { c, d } = two();
+    if (g.mode === "pending") {
+      if (Math.abs(d - g.d0) > 30) g.mode = "pinch";
+      else if (Math.abs(c.y - g.c0.y) > 12) { g.mode = "scroll"; g.ly = c.y; }
+    }
+    if (g.mode === "pinch") {
+      const lc = local(c);
+      view.s = Math.min(5, Math.max(1, g.s0 * d / g.d0));
+      view.x = lc.x - g.px * view.s; view.y = lc.y - g.py * view.s;
+      applyView();
+    } else if (g.mode === "scroll") {
+      g.acc += c.y - g.ly; g.ly = c.y;
+      const notches = Math.trunc(g.acc / 30);
+      if (notches) { g.acc -= notches * 30; const p = toNorm(c.x, c.y); sendInput({ t: "scroll", dy: notches, ...(p || {}) }); }
+    }
+  }
+});
+
+function touchEnd(e) {
+  if (e.pointerType === "mouse") return mouseUp(e);
+  if (!pts.has(e.pointerId)) return;
+  pts.delete(e.pointerId);
+  if (!g) return;
+  if (g.n === 1) {
+    clearTimeout(g.timer);
+    if (e.type === "pointerup") {
+      if (g.mode === "pending") tapAt(g.sx, g.sy, "left", g.p0);
+      else if (g.mode === "long") tapAt(g.sx, g.sy, "right", g.p0);
+    }
+    if (g.mode === "drag") { flushMove(); const p = toNorm(g.lx, g.ly); if (p) sendInput({ t: "up", b: "left", ...p }); }
+    g = null;
+  } else if (g.n === 2) {
+    // 두 손가락 가볍게 탭 = 우클릭
+    if (g.mode === "pending" && Date.now() - g.t0 < 300 && e.type === "pointerup") tapAt(g.c0.x, g.c0.y, "right", g.p0);
+    g = pts.size ? { n: 0 } : null; // 남은 손가락은 무시
+  } else if (!pts.size) g = null;
+}
+wrap.addEventListener("pointerup", touchEnd);
+wrap.addEventListener("pointercancel", touchEnd);
+
+// --- PC로 보는 경우: 마우스·휠·키보드 ---
+const BTN = ["left", "middle", "right"];
+let mouseHeld = 0;
+function mouseDown(e) {
+  if (!viewerControl) return;
+  e.preventDefault(); wrap.focus();
+  const p = toNorm(e.clientX, e.clientY);
+  if (!p || !BTN[e.button]) return;
+  capture(e.pointerId);
+  mouseHeld++;
+  flushMove(); sendInput({ t: "down", b: BTN[e.button], ...p });
+}
+function mouseMove(e) { if (viewerControl) sendMove(toNorm(e.clientX, e.clientY)); }
+function mouseUp(e) {
+  if (!viewerControl || !mouseHeld || !BTN[e.button]) return;
+  mouseHeld--;
+  const r = video.getBoundingClientRect();
+  const p = toNorm(Math.min(Math.max(e.clientX, r.left), r.right), Math.min(Math.max(e.clientY, r.top), r.bottom));
+  flushMove(); if (p) sendInput({ t: "up", b: BTN[e.button], ...p });
+}
+wrap.addEventListener("contextmenu", (e) => { if (viewerControl) e.preventDefault(); });
+let wheelAcc = 0;
+wrap.addEventListener("wheel", (e) => {
+  if (!viewerControl) return;
+  e.preventDefault();
+  wheelAcc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  const notches = Math.trunc(wheelAcc / 100);
+  if (notches) { wheelAcc -= notches * 100; sendInput({ t: "scroll", dy: -notches, ...(toNorm(e.clientX, e.clientY) || {}) }); }
+}, { passive: false });
+
+const KEYMAP = {
+  Enter: "enter", Backspace: "backspace", Tab: "tab", Escape: "esc", Delete: "delete", Insert: "insert",
+  ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down",
+  Home: "home", End: "end", PageUp: "pageup", PageDown: "pagedown", " ": "space", Meta: "win",
+};
+wrap.addEventListener("keydown", (e) => {
+  if (!viewerControl || e.isComposing || e.key === "Process" || e.key === "Unidentified") return;
+  if (["Control", "Alt", "Shift"].includes(e.key)) return;
+  e.preventDefault();
+  const key = KEYMAP[e.key] || (/^F\d{1,2}$/.test(e.key) ? e.key.toLowerCase() : e.key.length === 1 ? e.key.toLowerCase() : null);
+  if (!key) return;
+  const mods = [e.ctrlKey && "ctrl", e.altKey && "alt", e.metaKey && e.key !== "Meta" && "win"].filter(Boolean);
+  if (mods.length) sendInput({ t: "hotkey", keys: [...mods, ...(e.shiftKey ? ["shift"] : []), key] });
+  else if (e.key.length === 1) sendInput({ t: "text", s: e.key });
+  else if (e.shiftKey) sendInput({ t: "hotkey", keys: ["shift", key] });
+  else sendInput({ t: "key", k: key });
+});
+
+// --- 아래 조작 막대 (폰용 키보드) ---
+$("typeForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const s = $("typeInput").value;
+  if (s) sendInput({ t: "text", s });
+  $("typeInput").value = "";
+});
+$("controlBar").querySelector(".keys").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.key) sendInput({ t: "key", k: b.dataset.key });
+  else if (b.dataset.hotkey) sendInput({ t: "hotkey", keys: b.dataset.hotkey.split(",") });
+});
 
 connectServer();
