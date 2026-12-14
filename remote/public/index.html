@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원격 화면 공유</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="logo"><span class="dot"></span> 원격 화면 공유</div>
+  <div id="status" class="status off">서버 연결 중…</div>
+</header>
+
+<main id="home">
+  <section class="card">
+    <h2>내 접속 ID</h2>
+    <p class="hint">상대에게 이 번호를 알려 주면, 상대가 내 화면을 볼 수 있도록 요청할 수 있어요.</p>
+    <div class="myid"><span id="myId">--- --- ---</span><button id="copyId" class="ghost" title="복사">복사</button></div>
+    <p class="hint small">요청이 오면 수락할지 물어보고, 수락하면 공유할 화면(전체 화면/창/탭)을 고르게 돼요.</p>
+  </section>
+
+  <section class="card">
+    <h2>원격 화면 보기</h2>
+    <p class="hint">상대의 접속 ID를 입력하세요.</p>
+    <form id="connectForm">
+      <input id="remoteId" inputmode="numeric" autocomplete="off" placeholder="123 456 789" maxlength="11">
+      <input id="myName" autocomplete="off" placeholder="내 이름 (선택)" maxlength="30">
+      <button type="submit" class="primary">연결</button>
+    </form>
+    <p id="connectMsg" class="msg"></p>
+  </section>
+
+  <section class="card note">
+    <b>알아 두세요</b>
+    <ul>
+      <li>화면·채팅·파일은 두 브라우저끼리 직접 전송돼요. 서버는 연결 정보만 전달해요.</li>
+      <li>보는 쪽은 화면을 <b>볼 수만</b> 있어요. 브라우저는 보안상 다른 PC의 마우스·키보드를 조작할 수 없어요.</li>
+      <li>모르는 사람에게 ID를 알려 주거나 요청을 수락하지 마세요. “고객센터·은행·수사기관”을 사칭한 원격 접속 사기에 주의하세요.</li>
+    </ul>
+  </section>
+</main>
+
+<main id="session" hidden>
+  <div class="stage">
+    <div class="toolbar">
+      <span id="sessionTitle"></span>
+      <span id="quality" class="quality"></span>
+      <span class="grow"></span>
+      <button id="fullscreenBtn" class="ghost" hidden>전체 화면</button>
+      <button id="hangupBtn" class="danger">연결 끊기</button>
+    </div>
+    <div class="video-wrap">
+      <video id="video" autoplay playsinline muted></video>
+      <div id="videoMsg" class="video-msg">연결 중…</div>
+    </div>
+  </div>
+  <aside class="side">
+    <h3>채팅</h3>
+    <div id="chat" class="chat"></div>
+    <form id="chatForm" class="row">
+      <input id="chatInput" autocomplete="off" placeholder="메시지 입력">
+      <button class="primary">전송</button>
+    </form>
+    <h3>파일 보내기</h3>
+    <label class="file">
+      <input id="fileInput" type="file" multiple>
+      <span>파일 선택…</span>
+    </label>
+    <div id="files" class="files"></div>
+  </aside>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-box">
+    <h3>접속 요청</h3>
+    <p id="modalText"></p>
+    <p class="hint small">수락하면 공유할 화면을 고르게 돼요. 아는 사람이 아니라면 거절하세요.</p>
+    <div class="row end">
+      <button id="rejectBtn" class="ghost">거절</button>
+      <button id="acceptBtn" class="primary">수락</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

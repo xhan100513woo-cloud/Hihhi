@@ -1,0 +1,90 @@
+"use strict";
+// 시그널링 서버 테스트: node test.js
+const assert = require("assert");
+const WebSocket = require("ws");
+const { server } = require("./server");
+
+function client(port) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://localhost:${port}/ws`);
+    const inbox = [], waiters = [];
+    ws.on("message", (raw) => {
+      const m = JSON.parse(raw);
+      const w = waiters.findIndex((x) => x.type === m.type);
+      if (w >= 0) waiters.splice(w, 1)[0].resolve(m); else inbox.push(m);
+    });
+    const c = {
+      ws,
+      send: (m) => ws.send(JSON.stringify(m)),
+      next: (type) => new Promise((res, rej) => {
+        const i = inbox.findIndex((x) => x.type === type);
+        if (i >= 0) return res(inbox.splice(i, 1)[0]);
+        waiters.push({ type, resolve: res });
+        setTimeout(() => rej(new Error(`timeout waiting for ${type}`)), 2000);
+      }),
+    };
+    c.next("hello").then((m) => { c.id = m.id; resolve(c); });
+  });
+}
+
+(async () => {
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port;
+  const host = await client(port), viewer = await client(port), other = await client(port);
+
+  assert.match(host.id, /^\d{9}$/);
+  assert.notStrictEqual(host.id, viewer.id);
+
+  viewer.send({ type: "request", to: "000000000" });
+  assert.match((await viewer.next("error")).text, /없어요/);
+
+  viewer.send({ type: "request", to: viewer.id });
+  assert.match((await viewer.next("error")).text, /자기 자신/);
+
+  // 거절
+  viewer.send({ type: "request", to: host.id.replace(/(\d{3})/g, "$1 "), name: "테스터" });
+  await viewer.next("waiting");
+  const req = await host.next("request");
+  assert.strictEqual(req.from, viewer.id);
+  assert.strictEqual(req.name, "테스터");
+  host.send({ type: "reject", to: viewer.id });
+  await viewer.next("rejected");
+
+  // 짝이 아닌 사람에게는 offer 가 중계되지 않음
+  other.send({ type: "offer", data: { x: 1 } });
+
+  // 수락 → 중계
+  viewer.send({ type: "request", to: host.id });
+  await host.next("request");
+  host.send({ type: "accept", to: viewer.id });
+  assert.strictEqual((await viewer.next("accepted")).from, host.id);
+
+  // 연결 중인 사람에게 다른 요청
+  other.send({ type: "request", to: host.id });
+  assert.match((await other.next("error")).text, /이미/);
+
+  host.send({ type: "offer", data: { sdp: "o" } });
+  assert.deepStrictEqual((await viewer.next("offer")).data, { sdp: "o" });
+  viewer.send({ type: "answer", data: { sdp: "a" } });
+  assert.deepStrictEqual((await host.next("answer")).data, { sdp: "a" });
+  viewer.send({ type: "ice", data: { c: 1 } });
+  assert.deepStrictEqual((await host.next("ice")).data, { c: 1 });
+
+  // 끊기면 상대에게 알림
+  viewer.ws.close();
+  await host.next("hangup");
+
+  // 끊긴 뒤에는 다시 요청 받을 수 있음
+  other.send({ type: "request", to: host.id });
+  await host.next("request");
+
+  // 정적 파일 + 경로 탈출 차단
+  const get = (p) => new Promise((r) => require("http").get({ port, path: p }, (res) => r(res.statusCode)));
+  assert.strictEqual(await get("/"), 200);
+  assert.strictEqual(await get("/app.js"), 200);
+  assert.notStrictEqual(await get("/../server.js"), 200);
+  assert.notStrictEqual(await get("/%2e%2e/server.js"), 200);
+
+  console.log("모든 테스트 통과");
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
