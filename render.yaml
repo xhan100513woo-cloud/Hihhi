@@ -1,0 +1,13 @@
+# Render 원클릭 배포 설정 (원격 화면 공유 서버)
+services:
+  - type: web
+    name: remote-screen
+    runtime: node
+    plan: free
+    region: singapore
+    branch: claude/sharp-cerf-pvvvug
+    rootDir: remote
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
