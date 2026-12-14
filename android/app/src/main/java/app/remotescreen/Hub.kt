@@ -24,7 +24,6 @@ import java.util.concurrent.TimeUnit
 object Hub {
     interface Listener {
         fun onStateChanged()
-        fun onRequest(from: String, name: String)
         fun onChat(text: String)
     }
 
@@ -93,10 +92,6 @@ object Hub {
         val saved = prefs.getString("pwHash", null) ?: return false
         return MessageDigest.isEqual(saved.toByteArray(), hash(pw).toByteArray())
     }
-
-    var unattendedControl: Boolean
-        get() = prefs.getBoolean("unattendedControl", true)
-        set(v) { prefs.edit().putBoolean("unattendedControl", v).apply() }
 
     fun setUnattended(on: Boolean) {
         if (unattended == on) return
@@ -169,27 +164,25 @@ object Hub {
             "hello" -> { myId = m.getString("id"); setState("준비됨") }
             "request" -> {
                 val from = m.getString("from")
-                if (peerId != null || pendingFrom != null) { send("reject") { put("to", from) }; return }
-                pendingFrom = from
-                pendingName = m.optString("name")
+                if (peerId != null) { send("notice") { put("to", from); put("text", "지금 다른 사람이 연결 중이에요.") }; return }
                 val pw = m.optString("pw")
-                if (unattended && ShareService.instance != null && pw.isNotEmpty()) {
-                    val now = System.currentTimeMillis()
-                    if (now < lockUntil) {
-                        send("notice") { put("to", from); put("text", "비밀번호를 여러 번 틀려서 잠시 막혔어요. 상대가 직접 수락하기를 기다리는 중…") }
-                    } else if (checkPassword(pw)) {
-                        failCount = 0
-                        autoAccept()
-                        return
-                    } else {
+                pendingName = m.optString("name")
+                if (ShareService.instance == null) {
+                    send("notice") { put("to", from); put("text", "상대 폰이 아직 준비되지 않았어요. 앱을 열어 달라고 하세요.") }
+                    return
+                }
+                val now = System.currentTimeMillis()
+                when {
+                    now < lockUntil -> send("notice") { put("to", from); put("text", "비밀번호를 여러 번 틀려서 잠시 막혔어요. 잠시 뒤 다시 시도하세요.") }
+                    pw.isEmpty() -> send("notice") { put("to", from); put("text", "비밀번호를 넣어 주세요.") }
+                    checkPassword(pw) -> { failCount = 0; pendingFrom = from; autoAccept() }
+                    else -> {
                         failCount++
                         if (failCount >= 5) { lockUntil = now + 10 * 60_000; failCount = 0 }
-                        send("notice") { put("to", from); put("text", "비밀번호가 틀렸어요. 상대가 직접 수락하기를 기다리는 중…") }
-                        notify("비밀번호가 틀린 접속 시도", "${pendingName.ifEmpty { "누군가" }} – 모르는 사람이면 거절하세요")
+                        send("notice") { put("to", from); put("text", "비밀번호가 틀렸어요.") }
+                        notify("비밀번호가 틀린 접속 시도", "${pendingName.ifEmpty { "누군가" }} 가 접속을 시도했어요")
                     }
                 }
-                showRequestNotification()
-                listener?.onRequest(from, pendingName)
             }
             "cancel" -> if (pendingFrom == m.optString("from")) { clearRequest(); listener?.onStateChanged() }
             "answer", "ice" -> ShareService.instance?.onSignal(m)
@@ -223,8 +216,8 @@ object Hub {
     /** 비밀번호가 맞음 → 수락 없이 바로 연결 */
     private fun autoAccept() {
         val name = pendingName
-        accepted(prefs.getString("name", "") ?: "")
-        controlAllowed = unattendedControl && ControlService.instance != null
+        accepted("")
+        controlAllowed = ControlService.instance != null
         ShareService.instance?.startPeer()
         notify("무인 접속으로 연결됨", "${name.ifEmpty { "상대" }} 님이 비밀번호로 접속했어요")
         main.post { listener?.onStateChanged() }
@@ -252,20 +245,4 @@ object Hub {
         runCatching { app.getSystemService(NotificationManager::class.java).notify(3, n) }
     }
 
-    private fun showRequestNotification() {
-        val nm = app.getSystemService(NotificationManager::class.java)
-        val open = PendingIntent.getActivity(
-            app, 0, Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val who = if (pendingName.isNotEmpty()) "“$pendingName” 님이" else "누군가"
-        val n = android.app.Notification.Builder(app, CH_REQUEST)
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("접속 요청")
-            .setContentText("$who 내 화면을 보려고 해요. 눌러서 수락/거절")
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        runCatching { nm.notify(NOTI_REQUEST, n) }
-    }
 }

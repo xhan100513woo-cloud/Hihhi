@@ -64,8 +64,8 @@ function showConnectMsg(text, err) { $("connectMsg").textContent = text; $("conn
 function setConnecting(on) { $("connectForm").querySelector("button").textContent = on ? "취소" : "연결"; $("connectForm").dataset.busy = on ? "1" : ""; }
 
 if (joinKey) { $("joinCard").hidden = false; $("viewCard").hidden = true; $("joinPw").value = sessionStorage.getItem("pw:" + joinKey) || ""; }
-$("myName").value = $("hostName").value = localStorage.getItem("name") || "";
-const myName = (field) => { const n = $(field).value.trim(); localStorage.setItem("name", n); return n; };
+$("hostName").value = localStorage.getItem("name") || "";
+const myName = (field) => { const el = $(field); if (!el) return ""; const n = el.value.trim(); localStorage.setItem("name", n); return n; };
 $("connectForm").addEventListener("submit", (e) => {
   e.preventDefault();
   if ($("connectForm").dataset.busy) { signal({ type: "cancel" }); setConnecting(false); showConnectMsg("요청을 취소했어요."); return; }
