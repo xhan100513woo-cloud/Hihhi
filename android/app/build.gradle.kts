@@ -23,6 +23,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // 네이티브 라이브러리를 압축해 APK 크기를 줄인다 (설치할 때 풀림)
+    packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
