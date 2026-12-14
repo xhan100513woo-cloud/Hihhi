@@ -9,7 +9,7 @@ const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT) || 8080;
 const PUBLIC = path.join(__dirname, "public");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".py": "text/x-python; charset=utf-8" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".py": "text/x-python; charset=utf-8", ".apk": "application/vnd.android.package-archive" };
 
 // 도우미 실행 스크립트: 이 사이트 주소를 넣어서 내려준다 (도우미는 이 주소에서 온 연결만 받음)
 const SCRIPTS = {
