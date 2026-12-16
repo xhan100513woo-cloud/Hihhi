@@ -55,7 +55,30 @@ object Hub {
     private var failCount = 0
     private var lockUntil = 0L
 
-    /** 고정 링크용 키 (앱을 다시 켜도 링크가 같도록 폰에 저장) */
+    /** 서버에 등록된 별명 (등록 안 됐으면 null) / 등록 실패 안내 */
+    var aliasActive: String? = null; private set
+    var aliasError: String? = null; private set
+    /** 정해 둔 별명 (폰에 저장) */
+    val alias: String? get() = prefs.getString("alias", null)
+    const val MIN_PW = 8
+    /** 비밀번호가 8자 이상으로 정해졌는지 (별명 접속은 누구나 별명을 추측할 수 있어서 긴 비밀번호가 필요) */
+    val passwordStrong get() = hasPassword && prefs.getBoolean("pwStrong", false)
+
+    /** 별명을 정하고 서버에 등록한다 */
+    fun setAlias(name: String) {
+        prefs.edit().putString("alias", name.trim()).apply()
+        aliasActive = null; aliasError = null
+        sendAlias()
+        main.post { listener?.onStateChanged() }
+    }
+    private fun sendAlias() {
+        val a = alias ?: return
+        if (myId == null) return
+        if (!passwordStrong) { aliasError = "별명으로 접속받으려면 비밀번호를 ${MIN_PW}자 이상으로 다시 정해 주세요."; return }
+        send("alias") { put("name", a) }
+    }
+
+    /** 기기 키 (앱을 다시 켜도 같도록 폰에 저장. 별명과 기기 목록이 이 키로 이 폰을 알아본다) */
     private fun linkId(): Pair<String, String> {
         var id = prefs.getString("linkId", null)
         var key = prefs.getString("linkKey", null)
@@ -70,12 +93,6 @@ object Hub {
         return android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
     }
 
-    /** 링크를 새로 만든다 (예전 링크로는 더 이상 접속 안 됨) */
-    fun newLink() {
-        prefs.edit().remove("linkId").remove("linkKey").apply()
-        if (siteUrl.isNotEmpty()) connect(siteUrl)
-    }
-
     // ---------- 무인 접속 비밀번호 (폰 안에만 저장, 해시로) ----------
     private fun hash(pw: String): String {
         val salt = prefs.getString("pwSalt", null) ?: randomToken(16).also { prefs.edit().putString("pwSalt", it).apply() }
@@ -85,8 +102,9 @@ object Hub {
     val hasPassword get() = prefs.getString("pwHash", null) != null
     fun setPassword(pw: String) {
         prefs.edit().remove("pwSalt").apply()
-        prefs.edit().putString("pwHash", hash(pw)).apply()
+        prefs.edit().putString("pwHash", hash(pw)).putBoolean("pwStrong", pw.length >= MIN_PW).apply()
         failCount = 0; lockUntil = 0
+        if (aliasActive == null) sendAlias()
     }
     private fun checkPassword(pw: String): Boolean {
         val saved = prefs.getString("pwHash", null) ?: return false
@@ -99,7 +117,6 @@ object Hub {
         setState(serverState)
     }
 
-    val shareLink: String? get() = myId?.let { "$siteUrl/#$it" }
 
     fun init(ctx: Context) {
         if (::app.isInitialized) return
@@ -143,11 +160,13 @@ object Hub {
         reconnect = null
         ws?.let { ws = null; it.close(1000, null) }
         myId = null
+        aliasActive = null
     }
 
     private fun onClosed(msg: String) {
         ws = null
         myId = null
+        aliasActive = null
         ShareService.instance?.endPeer(false)
         setState("$msg – 다시 연결 중…")
         reconnect = Runnable { if (siteUrl.isNotEmpty()) connect(siteUrl) }.also { main.postDelayed(it, 3000) }
@@ -161,7 +180,12 @@ object Hub {
 
     private fun onSignal(m: JSONObject) {
         when (m.optString("type")) {
-            "hello" -> { myId = m.getString("id"); setState("준비됨") }
+            "hello" -> { myId = m.getString("id"); sendAlias(); setState("준비됨") }
+            "alias" -> {
+                if (m.optBoolean("ok")) { aliasActive = m.optString("name"); aliasError = null }
+                else { aliasActive = null; aliasError = m.optString("text") }
+                main.post { listener?.onStateChanged() }
+            }
             "request" -> {
                 val from = m.getString("from")
                 if (peerId != null) { send("notice") { put("to", from); put("text", "지금 다른 사람이 연결 중이에요.") }; return }

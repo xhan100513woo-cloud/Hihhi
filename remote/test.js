@@ -2,6 +2,8 @@
 // 시그널링 서버 테스트: node test.js
 const assert = require("assert");
 const WebSocket = require("ws");
+process.env.TRY_LIMIT = "40";
+process.env.NAMES_FILE = require("path").join(require("os").tmpdir(), `names-test-${process.pid}.json`);
 const { server } = require("./server");
 
 function client(port) {
@@ -36,10 +38,10 @@ function client(port) {
   assert.notStrictEqual(host.id, viewer.id);
 
   viewer.send({ type: "request", to: "nobody-here" });
-  assert.match((await viewer.next("error")).text, /없어요/);
+  assert.match((await viewer.next("error")).text, /꺼져/);
 
   viewer.send({ type: "request", to: viewer.id });
-  assert.match((await viewer.next("error")).text, /내가 만든 링크/);
+  assert.match((await viewer.next("error")).text, /내 기기/);
 
   // 거절
   viewer.send({ type: "request", to: host.id, name: "테스터" });
@@ -106,6 +108,89 @@ function client(port) {
   const got = await new Promise((r) => a2.w.on("message", (raw) => { const m = JSON.parse(raw); if (m.type === "request") r(m); }));
   assert.strictEqual(got.from, v2.id);
   a1.w.close(); thief.w.close();
+
+  // ---------- 별명 ----------
+  const appClient = (devId, k) => new Promise((resolve) => {
+    const w = new WebSocket(`ws://localhost:${port}/ws?id=${devId}&key=${k}`);
+    const inbox = [], waiters = [];
+    w.on("message", (raw) => {
+      const m = JSON.parse(raw);
+      const i = waiters.findIndex((x) => x.type === m.type);
+      if (i >= 0) waiters.splice(i, 1)[0].resolve(m); else inbox.push(m);
+    });
+    const c = { w, send: (m) => w.send(JSON.stringify(m)), next: (type) => new Promise((res, rej) => {
+      const i = inbox.findIndex((x) => x.type === type);
+      if (i >= 0) return res(inbox.splice(i, 1)[0]);
+      waiters.push({ type, resolve: res }); setTimeout(() => rej(new Error(`timeout ${type}`)), 2000);
+    }) };
+    c.next("hello").then((m) => { c.id = m.id; resolve(c); });
+  });
+  const mom = await appClient("Mom_Phone_ID_0000001", "mom-key-aaaaaaaaaaaaaa");
+  mom.send({ type: "alias", name: "  엄마  폰 " });
+  assert.deepStrictEqual(await mom.next("alias"), { type: "alias", ok: true, name: "엄마 폰" });
+
+  // 브라우저(키 없음)는 별명 못 정함, 이상한 별명 거부
+  const web = await client(port);
+  web.send({ type: "alias", name: "웹" });
+  assert.strictEqual((await web.next("alias")).ok, false);
+  mom.send({ type: "alias", name: "<script>" });
+  assert.strictEqual((await mom.next("alias")).ok, false);
+  mom.send({ type: "alias", name: "엄마 폰" });
+  await mom.next("alias");
+
+  // 다른 기기가 같은 별명(대소문자·띄어쓰기만 다름)을 가져가지 못함
+  const fake = await appClient("Fake_Phone_ID_000001", "fake-key-bbbbbbbbbbbbb");
+  fake.send({ type: "alias", name: "엄마폰" });
+  const taken = await fake.next("alias");
+  assert.strictEqual(taken.ok, false);
+  assert.match(taken.text, /다른 기기/);
+
+  // 별명으로 접속 → 별명 기기로 요청이 가고, 수락되면 별명이 같이 옴
+  const fan = await client(port);
+  fan.send({ type: "request", alias: "엄마폰", pw: "pw123456", name: "아들" });
+  const r1 = await mom.next("request");
+  assert.strictEqual(r1.pw, "pw123456");
+  mom.send({ type: "accept", to: fan.id, name: "" });
+  const acc2 = await fan.next("accepted");
+  assert.strictEqual(acc2.from, mom.id);
+  assert.strictEqual(acc2.alias, "엄마 폰");
+  fan.send({ type: "hangup" });
+  await mom.next("hangup");
+
+  // 없는 별명
+  fan.send({ type: "request", alias: "없는폰" });
+  assert.match((await fan.next("error")).text, /없어요/);
+
+  // 저장된 기기(id)와 별명이 가리키는 기기가 다르면 막음 (비밀번호가 다른 폰으로 안 감)
+  fan.send({ type: "request", alias: "엄마폰", to: "Someone_Else_ID_0001", pw: "secret" });
+  assert.strictEqual((await fan.next("error")).code, "changed");
+
+  // 기기가 꺼져도 별명은 예약됨 → 다른 기기가 못 가져감, 같은 기기는 다시 씀
+  mom.w.close();
+  await new Promise((r) => setTimeout(r, 100));
+  fan.send({ type: "request", alias: "엄마폰" });
+  assert.match((await fan.next("error")).text, /꺼져/);
+  fake.send({ type: "alias", name: "엄마폰" });
+  assert.strictEqual((await fake.next("alias")).ok, false);
+  const mom2 = await appClient("Mom_Phone_ID_0000001", "mom-key-aaaaaaaaaaaaaa");
+  mom2.send({ type: "alias", name: "엄마폰" });
+  assert.strictEqual((await mom2.next("alias")).ok, true);
+
+  // 별명을 바꾸면 예전 별명은 풀림
+  mom2.send({ type: "alias", name: "엄마 태블릿" });
+  await mom2.next("alias");
+  fake.send({ type: "alias", name: "엄마폰" });
+  assert.strictEqual((await fake.next("alias")).ok, true);
+  mom2.w.close(); fake.w.close();
+
+  // 접속 시도 제한
+  const spam = await client(port);
+  let limited = false;
+  for (let i = 0; i < 45 && !limited; i++) {
+    spam.send({ type: "request", alias: "아무거나" });
+    limited = /너무 많아요/.test((await spam.next("error")).text);
+  }
+  assert.ok(limited);
 
   // 정적 파일 + 경로 탈출 차단
   const get = (p) => new Promise((r) => require("http").get({ port, path: p }, (res) => r(res.statusCode)));

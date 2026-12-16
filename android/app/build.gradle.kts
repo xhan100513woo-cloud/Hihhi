@@ -11,8 +11,8 @@ android {
         applicationId = "app.remotescreen"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         // 대부분의 폰(64/32비트 ARM)만 넣어 APK 크기를 줄인다
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -30,8 +30,8 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * 한 화면: 비밀번호 설정 · 접근성 허용 · 링크 복사 · 링크 보내기.
- * 앱을 열면 (비밀번호가 있으면) 화면 공유를 자동으로 켜서, 상대가 링크+비밀번호로 바로 연결·조작할 수 있다.
+ * 한 화면: 비밀번호 설정 · 별명 정하기 · 접근성 허용 · 접속 방법 보내기.
+ * 앱을 열면 (비밀번호가 있으면) 화면 공유를 자동으로 켜서, 상대가 사이트에서 별명+비밀번호로 바로 연결·조작할 수 있다.
  */
 class MainActivity : Activity(), Hub.Listener {
     companion object {
@@ -45,7 +45,9 @@ class MainActivity : Activity(), Hub.Listener {
     private lateinit var pwStatus: TextView
     private lateinit var a11yButton: Button
     private lateinit var a11yStatus: TextView
-    private lateinit var linkButtons: LinearLayout
+    private lateinit var aliasInput: EditText
+    private lateinit var aliasStatus: TextView
+    private lateinit var sendButton: Button
     private var askedThisLaunch = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,13 +104,26 @@ class MainActivity : Activity(), Hub.Listener {
         col.addView(title("비밀번호"))
         col.addView(hint("이 비밀번호를 아는 사람만 이 폰에 연결할 수 있어요. 폰 안에만 저장돼요."))
         pwInput = EditText(this).apply {
-            hint = "비밀번호 (4자 이상)"
+            hint = "비밀번호 (${Hub.MIN_PW}자 이상)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSingleLine = true
         }
         pwStatus = TextView(this).apply { textSize = 13f; alpha = 0.85f; setPadding(0, dp(4), 0, 0) }
         col.addView(row(pwInput, button("저장") { savePassword() }))
         col.addView(pwStatus)
+
+        col.addView(title("별명"))
+        col.addView(hint("상대는 사이트에서 이 별명과 비밀번호로 접속해요. 예: 엄마폰, 내폰 (2~20자)"))
+        aliasInput = EditText(this).apply {
+            hint = "별명"
+            inputType = InputType.TYPE_CLASS_TEXT
+            isSingleLine = true
+            filters = arrayOf(android.text.InputFilter.LengthFilter(20))
+            setText(Hub.alias ?: "")
+        }
+        aliasStatus = TextView(this).apply { textSize = 13f; alpha = 0.85f; setPadding(0, dp(4), 0, 0) }
+        col.addView(row(aliasInput, button("저장") { saveAlias() }))
+        col.addView(aliasStatus)
 
         col.addView(title("원격 조작 허용"))
         col.addView(hint("상대가 이 폰을 터치·입력으로 조작하게 하려면 접근성 권한을 켜 주세요. 화면만 보여 줄 거면 안 켜도 돼요."))
@@ -117,12 +132,12 @@ class MainActivity : Activity(), Hub.Listener {
         a11yButton = button("접근성 설정 열기") { openA11y() }
         col.addView(a11yButton)
 
-        col.addView(title("링크 보내기"))
-        col.addView(hint("이 링크를 상대에게 보내세요. 상대는 링크를 열고 비밀번호만 넣으면 바로 연결돼요. 링크는 바뀌지 않아요."))
-        linkButtons = row(button("링크 복사") { copyLink() }, button("메신저로 보내기") { shareLink() }, button("링크 새로 만들기") { confirmNewLink() })
-        col.addView(linkButtons)
+        col.addView(title("접속 방법 알려 주기"))
+        col.addView(hint("사이트 주소와 별명을 메신저로 보내요. 비밀번호는 들어가지 않으니 따로 알려 주세요. 한 번 접속한 사람은 사이트의 '내 기기 목록'에서 바로 고를 수 있어요."))
+        sendButton = button("접속 방법 보내기") { shareHowTo() }
+        col.addView(sendButton)
 
-        col.addView(hint("\n※ 믿을 수 있는 사람에게만 링크와 비밀번호를 알려 주세요. 고객센터·은행·수사기관을 사칭한 원격 조작 사기에 주의하세요."))
+        col.addView(hint("\n※ 믿을 수 있는 사람에게만 별명과 비밀번호를 알려 주세요. 고객센터·은행·수사기관을 사칭한 원격 조작 사기에 주의하세요.\n※ 저장된 기기 목록으로 접속하던 사람을 막고 싶으면 비밀번호를 바꾸세요."))
 
         return ScrollView(this).apply {
             addView(col, MATCH_PARENT, WRAP_CONTENT)
@@ -142,23 +157,36 @@ class MainActivity : Activity(), Hub.Listener {
         status.text = when {
             Hub.myId == null -> "서버에 연결 중…"
             !Hub.hasPassword -> "① 아래에서 비밀번호를 먼저 정하세요"
+            Hub.alias == null -> "② 아래에서 별명을 정하세요"
             connected -> "🟢 연결됨 – 상대가 보고 있어요"
-            ready -> "🟢 준비됨 – 링크 + 비밀번호로 바로 연결돼요"
+            ready && Hub.aliasActive != null -> "🟢 준비됨 – ‘${Hub.aliasActive}’ + 비밀번호로 바로 연결돼요"
+            ready -> "🟡 공유는 켜졌지만 별명이 아직 등록 안 됐어요"
             else -> "탭해서 공유 시작하기"
         }
-        pwStatus.text = if (Hub.hasPassword) "🔒 비밀번호가 저장돼 있어요 (바꾸려면 새로 입력 후 저장)" else "아직 비밀번호가 없어요"
+        pwStatus.text = when {
+            !Hub.hasPassword -> "아직 비밀번호가 없어요"
+            !Hub.passwordStrong -> "⚠️ 예전 짧은 비밀번호예요. ${Hub.MIN_PW}자 이상으로 다시 정해 주세요"
+            else -> "🔒 비밀번호가 저장돼 있어요 (바꾸려면 새로 입력 후 저장)"
+        }
+        aliasStatus.text = when {
+            Hub.alias == null -> "아직 별명이 없어요"
+            Hub.aliasActive != null -> "✅ ‘${Hub.aliasActive}’(으)로 등록됐어요"
+            Hub.aliasError != null -> "⚠️ ${Hub.aliasError}"
+            Hub.myId == null -> "서버에 연결되면 등록돼요"
+            else -> "등록 중…"
+        }
 
         val a11y = ControlService.isEnabled(this)
         a11yStatus.text = if (a11y) "✅ 접근성 권한 켜짐 – 조작까지 돼요" else "⚠️ 꺼짐 – 켜면 조작도 할 수 있어요 (안 켜면 화면만 보여요)"
         a11yButton.visibility = if (a11y) View.GONE else View.VISIBLE
 
-        linkButtons.visibility = if (Hub.shareLink != null) View.VISIBLE else View.GONE
+        sendButton.isEnabled = Hub.aliasActive != null
     }
 
     // ---------- 동작 ----------
     private fun savePassword() {
         val pw = pwInput.text.toString()
-        if (pw.length < 4) { Toast.makeText(this, "비밀번호는 4자 이상으로 해 주세요", Toast.LENGTH_SHORT).show(); return }
+        if (pw.length < Hub.MIN_PW) { Toast.makeText(this, "비밀번호는 ${Hub.MIN_PW}자 이상으로 해 주세요", Toast.LENGTH_SHORT).show(); return }
         val first = !Hub.hasPassword
         Hub.setPassword(pw)
         pwInput.setText("")
@@ -206,24 +234,20 @@ class MainActivity : Activity(), Hub.Listener {
             .show()
     }
 
-    private fun copyLink() {
-        val link = Hub.shareLink ?: return
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("link", link))
-        Toast.makeText(this, "링크를 복사했어요", Toast.LENGTH_SHORT).show()
+    private fun saveAlias() {
+        val a = aliasInput.text.toString().trim().replace(Regex("\\s+"), " ")
+        if (a.length < 2 || !Regex("^[\\p{L}\\p{N} _-]+$").matches(a)) {
+            Toast.makeText(this, "별명은 2~20자의 한글·영문·숫자로 정해 주세요", Toast.LENGTH_SHORT).show(); return
+        }
+        aliasInput.setText(a)
+        Hub.setAlias(a)
+        refresh()
     }
 
-    private fun shareLink() {
-        val link = Hub.shareLink ?: return
-        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "링크 보내기"))
-    }
-
-    private fun confirmNewLink() {
-        AlertDialog.Builder(this)
-            .setTitle("링크 새로 만들기")
-            .setMessage("예전에 보낸 링크로는 더 이상 연결할 수 없게 돼요. 새로 만들까요?")
-            .setNegativeButton("취소", null)
-            .setPositiveButton("새로 만들기") { _, _ -> Hub.newLink() }
-            .show()
+    private fun shareHowTo() {
+        val a = Hub.aliasActive ?: return
+        val text = "원격 접속 방법\n1. ${Hub.siteUrl} 열기\n2. 기기 별명: $a\n3. 비밀번호는 따로 알려 줄게요"
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "접속 방법 보내기"))
     }
 
     private fun openA11y() {

@@ -13,18 +13,26 @@
 </header>
 
 <main id="home">
-  <section id="joinCard" class="card highlight" hidden>
-    <h2>상대 화면 보기 / 조작</h2>
-    <p class="hint">비밀번호를 넣고 <b>연결</b>을 누르면 바로 보고 조작할 수 있어요.</p>
-    <form id="connectForm">
+  <section id="joinCard" class="card highlight">
+    <h2>상대 기기에 접속하기</h2>
+    <p class="hint">상대 앱에 나온 <b>별명</b>과 <b>비밀번호</b>를 넣고 연결하세요.</p>
+    <form id="connectForm" class="stack">
+      <input id="joinAlias" autocomplete="off" autocapitalize="off" placeholder="기기 별명 (예: 엄마폰)" maxlength="20">
       <input id="joinPw" type="password" autocomplete="off" placeholder="비밀번호" maxlength="64">
+      <input id="myName" autocomplete="off" placeholder="내 이름 (상대에게 보여요, 선택)" maxlength="30">
       <button type="submit" class="primary">연결</button>
     </form>
     <p id="connectMsg" class="msg"></p>
   </section>
 
+  <section id="devicesCard" class="card" hidden>
+    <h2>내 기기 목록</h2>
+    <p class="hint small">한 번 접속한 기기가 저장돼요. 누르고 비밀번호만 넣으면 돼요. 목록은 이 브라우저에만 있고, 비밀번호는 저장하지 않아요.</p>
+    <ul id="devices" class="devices"></ul>
+  </section>
+
   <section class="card">
-    <h2>내 화면 공유하기</h2>
+    <h2>내 PC 화면 공유하기</h2>
     <p class="hint">아래 링크를 상대에게 보내 주세요. 상대가 링크를 열고 연결을 누르면, 수락할지 물어봐요.</p>
     <input id="hostName" class="block" autocomplete="off" placeholder="내 이름 (상대에게 보여요, 선택)" maxlength="30">
     <div class="row">
@@ -34,14 +42,9 @@
     <p class="hint small">이 페이지를 열어 둬야 해요. 새로 고치면 링크가 바뀌어요. 수락하면 공유할 화면(전체 화면/창/탭)을 고르게 돼요.</p>
   </section>
 
-  <section id="viewCard" class="card">
-    <h2>상대 화면 보기</h2>
-    <p class="hint" style="margin:0">상대가 보낸 공유 링크를 열면 돼요.</p>
-  </section>
-
   <section class="card">
     <h2>안드로이드 폰 화면 공유</h2>
-    <p class="hint">폰 화면을 보여 주거나 조작받으려면 앱이 필요해요. (보는 쪽은 앱 없이 링크만 열면 돼요)</p>
+    <p class="hint">폰 화면을 보여 주거나 조작받으려면 앱이 필요해요. 앱에서 별명과 비밀번호를 정하면, 보는 쪽은 앱 없이 이 사이트에서 별명으로 접속해요.</p>
     <a class="primary btn" href="download/remote-screen.apk" download>안드로이드 앱 받기 (APK)</a>
   </section>
 
@@ -50,7 +53,7 @@
     <ul>
       <li>화면·채팅·파일은 두 브라우저끼리 직접 전송돼요. 서버는 연결 정보만 전달해요.</li>
       <li>원격 조작은 공유하는 사람이 <b>🖱 원격 조작 허용</b>을 누르고 PC에서 도우미 프로그램을 실행해야 돼요. 언제든 다시 눌러 끌 수 있어요.</li>
-      <li>모르는 사람에게 링크를 보내거나 요청을 수락하지 마세요. “고객센터·은행·수사기관”을 사칭한 원격 접속 사기에 주의하세요.</li>
+      <li>모르는 사람에게 별명·비밀번호·링크를 알려 주거나 요청을 수락하지 마세요. “고객센터·은행·수사기관”을 사칭한 원격 접속 사기에 주의하세요.</li>
     </ul>
   </section>
 </main>

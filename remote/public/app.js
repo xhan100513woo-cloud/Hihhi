@@ -9,8 +9,10 @@ const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:1
 const CHUNK = 16 * 1024;
 
 let ws, myId = null;
-// 공유 링크(#키)로 들어왔으면 그 상대에게 연결한다
+// 예전 공유 링크(#키)로 들어왔으면 그 기기에 연결한다
 const joinKey = location.hash.slice(1).replace(/[^\w-]/g, "");
+/** 지금 고른 저장된 기기 { id, alias, label } (별명 칸을 직접 고치면 해제) */
+let picked = null, lastPw = "";
 let pc = null, dc = null, localStream = null, role = null, peerId = null;
 let pendingIce = [], statsTimer = null, incoming = null, sendQueue = Promise.resolve();
 
@@ -41,13 +43,19 @@ async function onSignal(m) {
     case "hello":
       myId = m.id; $("shareLink").value = shareUrl(m.id); $("copyLink").disabled = false;
       setStatus(true, "준비됨"); break;
-    case "error": showConnectMsg(m.text, true); setConnecting(false); break;
+    case "error":
+      showConnectMsg(m.text, true); setConnecting(false);
+      if (m.code === "changed" && picked) markChanged(picked.id);
+      break;
     case "waiting": showConnectMsg($("joinPw").value ? "비밀번호 확인 중…" : "상대가 수락하기를 기다리는 중…"); break;
     case "notice": showConnectMsg(m.text); break;
     case "rejected": showConnectMsg("상대가 요청을 거절했어요.", true); setConnecting(false); break;
     case "request": showRequest(m.from, m.name); break;
     case "cancel": if (incoming === m.from) hideRequest(); break;
-    case "accepted": startViewer(m.from, m.name); break;
+    case "accepted":
+      // 별명이 있는 기기(앱)만 목록에 저장한다 (PC 브라우저 공유는 매번 바뀌는 임시 링크라서)
+      if (m.alias) { saveDevice(m.from, m.alias); if (lastPw) sessionStorage.setItem("pw:" + m.from, lastPw); }
+      startViewer(m.from, m.name || m.alias); break;
     case "offer": await onOffer(m.data); break;
     case "answer": await pc.setRemoteDescription(m.data); flushIce(); break;
     case "ice":
@@ -63,17 +71,68 @@ function flushIce() { for (const c of pendingIce) pc.addIceCandidate(c).catch(()
 function showConnectMsg(text, err) { $("connectMsg").textContent = text; $("connectMsg").className = "msg" + (err ? " err" : ""); }
 function setConnecting(on) { $("connectForm").querySelector("button").textContent = on ? "취소" : "연결"; $("connectForm").dataset.busy = on ? "1" : ""; }
 
-if (joinKey) { $("joinCard").hidden = false; $("viewCard").hidden = true; $("joinPw").value = sessionStorage.getItem("pw:" + joinKey) || ""; }
-$("hostName").value = localStorage.getItem("name") || "";
+/* ---------- 기기 목록 (이 브라우저의 localStorage, 비밀번호는 저장 안 함) ---------- */
+const loadDevices = () => { try { return JSON.parse(localStorage.getItem("devices") || "[]").filter((d) => d && typeof d.id === "string"); } catch { return []; } };
+const storeDevices = (list) => localStorage.setItem("devices", JSON.stringify(list.slice(0, 30)));
+const sameAlias = (a, b) => a.replace(/\s/g, "").toLowerCase() === b.replace(/\s/g, "").toLowerCase();
+function saveDevice(id, alias) {
+  const list = loadDevices().filter((d) => d.id !== id && !sameAlias(d.alias || "", alias));
+  list.unshift({ id, alias, label: alias, used: Date.now() });
+  storeDevices(list); renderDevices();
+}
+function markChanged(id) {
+  storeDevices(loadDevices().map((d) => (d.id === id ? { ...d, changed: true } : d))); renderDevices();
+}
+function pickDevice(d) {
+  picked = d;
+  $("joinAlias").value = d.alias || d.label;
+  $("joinPw").value = sessionStorage.getItem("pw:" + d.id) || "";
+  renderDevices(); $("joinPw").focus();
+}
+function renderDevices() {
+  const list = loadDevices(), ul = $("devices");
+  $("devicesCard").hidden = list.length === 0;
+  ul.innerHTML = "";
+  for (const d of list) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pick" + (picked && picked.id === d.id ? " sel" : "");
+    const n = document.createElement("span"); n.textContent = (d.changed ? "⚠️ " : "📱 ") + d.label;
+    const w = document.createElement("span"); w.className = "when";
+    w.textContent = d.changed ? "기기가 바뀜 – 지우고 다시 추가" : new Date(d.used).toLocaleDateString();
+    b.append(n, w); b.onclick = () => pickDevice(d);
+    const x = document.createElement("button");
+    x.type = "button"; x.className = "ghost"; x.textContent = "✕"; x.title = "목록에서 지우기";
+    x.onclick = () => {
+      if (!confirm(`‘${d.label}’을(를) 목록에서 지울까요?`)) return;
+      if (picked && picked.id === d.id) picked = null;
+      storeDevices(loadDevices().filter((e) => e.id !== d.id)); renderDevices();
+    };
+    li.append(b, x); ul.append(li);
+  }
+}
+$("joinAlias").addEventListener("input", () => { if (picked) { picked = null; renderDevices(); } });
+renderDevices();
+if (joinKey) {
+  picked = loadDevices().find((d) => d.id === joinKey) || { id: joinKey, alias: "", label: "링크로 받은 기기" };
+  $("joinAlias").value = picked.alias || picked.label; $("joinAlias").readOnly = !picked.alias;
+  $("joinPw").value = sessionStorage.getItem("pw:" + joinKey) || "";
+  history.replaceState(null, "", location.pathname);
+}
+$("hostName").value = $("myName").value = localStorage.getItem("name") || "";
 const myName = (field) => { const el = $(field); if (!el) return ""; const n = el.value.trim(); localStorage.setItem("name", n); return n; };
 $("connectForm").addEventListener("submit", (e) => {
   e.preventDefault();
   if ($("connectForm").dataset.busy) { signal({ type: "cancel" }); setConnecting(false); showConnectMsg("요청을 취소했어요."); return; }
   if (!myId) return showConnectMsg("서버에 아직 연결되지 않았어요.", true);
+  const alias = picked && !picked.alias ? "" : $("joinAlias").value.trim();
+  const to = picked ? picked.id : "";
+  if (!alias && !to) return showConnectMsg("기기 별명을 넣어 주세요.", true);
+  const pw = $("joinPw").value; // 비워 두면 상대가 직접 수락해야 한다 (PC 공유 링크)
   setConnecting(true);
-  const pw = $("joinPw").value;
-  if (pw) sessionStorage.setItem("pw:" + joinKey, pw); else sessionStorage.removeItem("pw:" + joinKey);
-  signal({ type: "request", to: joinKey, name: myName("myName"), pw });
+  lastPw = pw;
+  if (to && pw) sessionStorage.setItem("pw:" + to, pw);
+  signal({ type: "request", to, alias, name: myName("myName"), pw });
 });
 $("shareLink").onclick = (e) => e.target.select();
 $("copyLink").onclick = async () => {
