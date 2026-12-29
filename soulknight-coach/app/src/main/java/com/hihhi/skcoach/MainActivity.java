@@ -2,6 +2,7 @@ package com.hihhi.skcoach;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -58,6 +59,9 @@ public class MainActivity extends Activity {
         memo = edit("해골왕: 왼쪽으로 돌면서 쏘기", prefs.memo());
         memo.setSingleLine(false);
         text("한 줄에 하나씩 '낱말: 조언'으로 적으면, 그 낱말이 게임 화면에 보일 때 조언이 나옵니다.", 13);
+
+        button("보스 공략 모두 보기 (" + Bosses.ALL.size() + "종)").setOnClickListener(v ->
+            new AlertDialog.Builder(this).setTitle("보스 공략").setMessage(Bosses.book()).setPositiveButton("닫기", null).show());
 
         paid = section(page);
         text("Claude API 키", 14);

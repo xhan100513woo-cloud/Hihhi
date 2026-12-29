@@ -35,14 +35,6 @@ final class Guide {
         new Buff("할인", 2, ANY, false, "초반에 골라야 이득이 커요", "할인"),
         new Buff("펫·탈것", 1, ANY, false, "펫이나 탈것을 쓰지 않으면 미루세요", "애완", "탈것", "펫+체력", "펫+공격"));
 
-    private static final String BOSS = "공격이 끝난 뒤의 빈틈에만 쏘세요\n벽에 붙지 말고 넓은 쪽으로 도세요";
-    private static final String[][] BOSSES = {
-        {"해골왕", "부하를 부르거나 유도탄을 쏠 때 멈춰요\n그때 집중 공격하세요"},
-        {"수정게", "기절시키는 무기나 저격총이 잘 통해요\n멀리서 천천히 상대하세요"},
-        {"유인원왕", "기절시키는 무기나 저격총이 잘 통해요\n멀리서 천천히 상대하세요"},
-        {"고블린제사장", BOSS}, {"그랜드나이트", BOSS}, {"그랜드기사", BOSS},
-    };
-
     private static final String[] TIPS = {
         "잠시 안 맞으면 방어구가 다시 차요",
         "체력은 저절로 안 차니 물약을 아껴 두세요",
@@ -55,7 +47,11 @@ final class Guide {
     // 1/7 처럼 읽혀야 할 빗금이 다른 글자로 읽힐 때가 있다
     private static final Pattern PAIR = Pattern.compile("(?<!\\d)(\\d{1,3})\\s*[/|\\\\]\\s*(\\d{1,3})(?!\\d)");
 
+    private static final int REMEMBER = 8; // 보스를 기억하는 turn 수 (15초 × 8 = 2분)
+
     private final int weapon;
+    private Bosses.Boss boss;
+    private int bossTurn;
     private final List<String[]> memos = new ArrayList<>();
 
     /** memo: 한 줄에 하나씩 "낱말: 조언" */
@@ -75,7 +71,8 @@ final class Guide {
         String all = sb.toString();
 
         for (String[] m : memos) if (has(all, m[0])) return m[1];
-        for (String[] b : BOSSES) if (has(all, b[0])) return b[1];
+        Bosses.Boss now = Bosses.find(lines);
+        if (now != null) { boss = now; bossTurn = turn; return now.text(); }
         String pick = buffs(lines);
         if (pick != null) return pick;
 
@@ -86,7 +83,10 @@ final class Guide {
         if (hp != null && hp[0] * 10 <= hp[1] * 4) out.add("체력 " + hp[0] + " 남음! 물약이나 회복을 먼저 찾으세요");
         if (armor != null && armor[0] == 0) out.add("방어구가 비었어요. 피하면서 채우세요");
         if (energy != null && energy[0] * 100 <= energy[1] * 15) out.add("에너지 부족! 소모 적은 무기로 바꾸세요");
-        return out.isEmpty() ? TIPS[Math.floorMod(turn, TIPS.length)] : String.join("\n", out);
+        if (!out.isEmpty()) return String.join("\n", out);
+        // 이름은 등장할 때 잠깐만 보일 수 있어 싸우는 동안 공략을 계속 보여 준다
+        if (boss != null && turn - bossTurn <= REMEMBER) return boss.text();
+        return TIPS[Math.floorMod(turn, TIPS.length)];
     }
 
     private String buffs(List<Line> lines) {

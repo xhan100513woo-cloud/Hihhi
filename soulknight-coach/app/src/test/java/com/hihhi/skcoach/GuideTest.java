@@ -48,11 +48,30 @@ public class GuideTest {
     }
 
     @Test public void bossSurvivesOneWrongLetter() {
-        assertTrue(ask(0, "고블린 제사강").contains("빈틈"));
+        assertTrue(ask(0, "고블린 제사강").contains("충격파"));
         assertTrue(ask(0, "해골왕").contains("유도탄"));
     }
 
     @Test public void memoWins() {
         assertEquals("왼쪽으로 돌기", new Guide(0, "해골왕: 왼쪽으로 돌기\n엉터리 줄").advise(List.of(new Line("해골 왕", .5f, .5f)), 0));
+    }
+
+    @Test public void everyBossNameFindsItself() {
+        for (Bosses.Boss b : Bosses.ALL) {
+            assertSame(b.name(), b, Bosses.find(List.of(new Line(b.name(), .5f, .5f))));
+            for (String n : b.names()) assertSame(n, b, Bosses.find(List.of(new Line(n, .5f, .5f))));
+        }
+    }
+
+    @Test public void shortNamesDoNotMatchInsideOtherWords() {
+        assertNull(Bosses.find(List.of(new Line("바이킹 모자", .5f, .5f), new Line("Looking", .5f, .5f), new Line("그랜드 오픈", .5f, .5f))));
+    }
+
+    @Test public void remembersBossForAWhile() {
+        Guide g = new Guide(0, "");
+        g.advise(List.of(new Line("아누비스", .5f, .5f)), 10);
+        assertTrue(g.advise(OK, 12).startsWith("아누비스"));
+        assertTrue(g.advise(hud("2/7", "3/6", "180/200"), 12).startsWith("체력 2"));
+        assertFalse(g.advise(OK, 30).startsWith("아누비스"));
     }
 }
