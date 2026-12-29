@@ -32,3 +32,6 @@ python3 scripts/build_data.py <JSON 다운로드 폴더>
 
 ## 디스코드 봇
 같은 기능을 디스코드 슬래시 명령어(`/도감`, `/cp`, `/개체`)로 쓸 수 있습니다. → [bot/README.md](bot/README.md)
+
+## 소울나이트 코치
+게임 화면을 읽고 공략을 게임 위에 띄워 주는 안드로이드 앱입니다. → [soulknight-coach/README.md](soulknight-coach/README.md)

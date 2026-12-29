@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">소울나이트 코치</string>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#E0584F</item>
+        <item name="android:windowBackground">#17393B</item>
+    </style>
+</resources>
