@@ -86,10 +86,11 @@ public class CoachService extends Service implements Overlay.Actions {
         if (projection == null) { stopSelf(); return; }
         projection.registerCallback(new MediaProjection.Callback() {
             @Override public void onStop() { stopSelf(); }
-            // 안드로이드 14 이상에서 '앱 하나만 공유'를 고르면 그 앱 창의 크기가 온다
+            // 안드로이드 14부터 찍히는 크기를 알려 준다. 화면 전체를 공유할 때도 오므로 크기로 구분한다
             @Override public void onCapturedContentResize(int w, int h) {
                 if (closed || grabber == null || w <= 0 || h <= 0) return;
-                ownSize = true;
+                Point s = screen();
+                ownSize = Math.max(w, h) != Math.max(s.x, s.y) || Math.min(w, h) != Math.min(s.x, s.y);
                 grabber.resize(w, h);
             }
         }, main);
@@ -163,7 +164,7 @@ public class CoachService extends Service implements Overlay.Actions {
 
     private void readFree(Bitmap frame, boolean asked) {
         busy = true;
-        // 앱 하나만 공유하면 우리 창은 찍히지 않는다
+        // 우리 창의 글자를 다시 읽지 않게 한다. 앱 창 하나만 찍힐 때는 우리 창이 없다
         List<Rect> skip = ownSize ? List.of() : overlay.bounds(frame.getWidth(), frame.getHeight());
         reader.read(frame, skip, (lines, err) -> {
             if (closed) return;

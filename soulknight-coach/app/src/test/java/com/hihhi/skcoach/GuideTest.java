@@ -44,7 +44,7 @@ public class GuideTest {
         String[] two = {"근접 공격으로 탄환을 반사", "최대 체력 +2"};
         assertTrue(ask(Guide.MELEE, two).startsWith("이 중에는 근접 반사"));
         assertTrue(ask(Guide.GUN, two).startsWith("이 중에는 체력 증가"));
-        assertTrue(ask(Guide.GUN, "샷건 탄환 수 증가").contains("다른 것이 나음"));
+        assertTrue(ask(Guide.GUN, "삿건 탄환 수 증가").contains("다른 것이 나음"));
     }
 
     @Test public void bossSurvivesOneWrongLetter() {
