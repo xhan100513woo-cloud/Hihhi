@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -12,6 +13,9 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** 게임 위의 동그란 버튼과 공략 창. 공략 창은 터치를 게임으로 통과시킨다. */
 final class Overlay {
@@ -130,6 +134,17 @@ final class Overlay {
         place();
         wm.updateViewLayout(bubble, bp);
         wm.updateViewLayout(panel, pp);
+    }
+
+    /** 우리 창의 위치. 폭 w, 높이 h 로 캡처한 그림의 좌표로 준다. */
+    List<Rect> bounds(int w, int h) {
+        Point s = screen();
+        float kx = (float) w / s.x, ky = (float) h / s.y;
+        List<Rect> out = new ArrayList<>();
+        out.add(new Rect(Math.round(bp.x * kx), Math.round(bp.y * ky), Math.round((bp.x + size) * kx), Math.round((bp.y + size) * ky)));
+        if (panel.getVisibility() == View.VISIBLE)
+            out.add(new Rect(Math.round(pp.x * kx), Math.round(pp.y * ky), Math.round((pp.x + pp.width) * kx), Math.round((pp.y + panel.getHeight()) * ky)));
+        return out;
     }
 
     void state(boolean auto, boolean busy) {

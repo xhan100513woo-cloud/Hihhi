@@ -15,8 +15,7 @@ import java.nio.ByteBuffer;
 
 /** 화면 공유 영상에서 가장 최근 장면 하나를 들고 있다가 필요할 때 꺼내 준다. 모든 호출은 같은 스레드에서 한다. */
 final class ScreenGrabber {
-    private static final int LONG_EDGE = 1280;
-
+    private final int longEdge;
     private final Handler handler;
     private final int dpi;
     private final VirtualDisplay display;
@@ -24,7 +23,8 @@ final class ScreenGrabber {
     private Image latest;
     private int w, h;
 
-    ScreenGrabber(MediaProjection mp, int width, int height, int dpi, Handler handler) {
+    ScreenGrabber(MediaProjection mp, int width, int height, int dpi, int longEdge, Handler handler) {
+        this.longEdge = longEdge;
         this.handler = handler;
         this.dpi = dpi;
         reader = open(width, height);
@@ -33,7 +33,7 @@ final class ScreenGrabber {
     }
 
     private ImageReader open(int width, int height) {
-        float k = Math.min(1f, (float) LONG_EDGE / Math.max(width, height));
+        float k = Math.min(1f, (float) longEdge / Math.max(width, height));
         w = Math.max(2, Math.round(width * k));
         h = Math.max(2, Math.round(height * k));
         ImageReader r = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3);

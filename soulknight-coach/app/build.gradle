@@ -7,12 +7,13 @@ android {
         applicationId 'com.hihhi.skcoach'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '2.0'
         // 디버그 빌드에서만 가짜 서버로 시험할 때 사용: -PbaseUrl=http://10.0.2.2:8787
         buildConfigField 'String', 'BASE_URL', '""'
     }
     buildTypes {
+        release { ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' } }
         debug { buildConfigField 'String', 'BASE_URL', "\"${project.findProperty('baseUrl') ?: ''}\"" }
     }
     buildFeatures { buildConfig true }
@@ -20,4 +21,9 @@ android {
     packaging { resources { excludes += ['META-INF/**/module-info.class', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/DEPENDENCIES', 'META-INF/INDEX.LIST'] } }
 }
 
-dependencies { implementation 'com.anthropic:anthropic-java:3.27.0' }
+dependencies {
+    implementation 'com.anthropic:anthropic-java:3.27.0'
+    // 한국어 글자 인식. 인식 모델이 앱에 들어 있어 내려받을 것이 없다.
+    implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
+    testImplementation 'junit:junit:4.13.2'
+}

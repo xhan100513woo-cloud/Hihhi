@@ -1,3 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:usesCleartextTraffic="true" />
+    <application android:usesCleartextTraffic="true">
+        <!-- 시험용: 앱 저장소의 mock.png 를 게임 화면처럼 가로로 가득 띄운다 -->
+        <activity android:name=".MockGameActivity" android:exported="true" android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+    </application>
 </manifest>

@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
@@ -17,9 +18,11 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Display;
 
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -36,7 +39,10 @@ public class CoachService extends Service implements Overlay.Actions {
     private MediaProjection projection;
     private ScreenGrabber grabber;
     private Overlay overlay;
-    private Coach coach;
+    private Coach coach;   // AI 방식일 때만
+    private Reader reader; // 무료 방식일 때만
+    private Guide guide;
+    private int quiet;     // 할 말이 없던 횟수
     private DisplayManager displays;
     private boolean auto, busy, closed, ownSize;
     private int waitMs, strikes;
@@ -87,14 +93,17 @@ public class CoachService extends Service implements Overlay.Actions {
                 grabber.resize(w, h);
             }
         }, main);
-        coach = new Coach(prefs.key());
+        boolean free = prefs.mode() == Prefs.FREE;
+        if (free) { reader = new Reader(); guide = new Guide(prefs.weapon(), prefs.memo()); }
+        else coach = new Coach(prefs.key());
         Point s = screen();
         overlay = new Overlay(this, this);
-        grabber = new ScreenGrabber(projection, s.x, s.y, getResources().getDisplayMetrics().densityDpi, main);
+        grabber = new ScreenGrabber(projection, s.x, s.y, getResources().getDisplayMetrics().densityDpi, free ? 1920 : 1280, main);
         displays.registerDisplayListener(rotation, main);
         int sec = Prefs.SECONDS[prefs.interval()];
         auto = sec > 0;
         waitMs = (sec > 0 ? sec : 10) * 1000;
+        if (free) { auto = true; waitMs = 1500; }
         setRunning(true);
         overlay.state(auto, false);
         overlay.say(auto ? "코치 준비 완료. 게임을 켜면 공략이 여기에 나와요." : "코치 준비 완료. 버튼을 누르면 지금 화면을 분석해요.");
@@ -132,11 +141,12 @@ public class CoachService extends Service implements Overlay.Actions {
             next(1000);
             return;
         }
+        if (reader != null) { readFree(frame, asked); return; }
         int[] digest = ScreenGrabber.digest(frame);
         if (!asked && ScreenGrabber.same(seen, digest)) { next(waitMs); return; } // 멈춘 화면에는 비용을 쓰지 않는다
         busy = true;
         overlay.state(auto, true);
-        int model = prefs.model();
+        int model = Math.max(0, prefs.mode() - 1);
         String hero = prefs.hero(), before = last;
         net.execute(() -> {
             Coach.Advice a = null;
@@ -148,6 +158,28 @@ public class CoachService extends Service implements Overlay.Actions {
             Coach.Advice got = a;
             Throwable failed = err;
             main.post(() -> done(got, failed, digest, asked));
+        });
+    }
+
+    private void readFree(Bitmap frame, boolean asked) {
+        busy = true;
+        // 앱 하나만 공유하면 우리 창은 찍히지 않는다
+        List<Rect> skip = ownSize ? List.of() : overlay.bounds(frame.getWidth(), frame.getHeight());
+        reader.read(frame, skip, (lines, err) -> {
+            if (closed) return;
+            busy = false;
+            if (err != null) {
+                Log.w("coach", "글자 읽기 실패", err);
+                if (asked) overlay.say("글자를 읽지 못했어요. 다시 눌러 주세요.");
+            } else {
+                if (BuildConfig.DEBUG) Log.i("coach", "읽은 글자: " + lines);
+                // 일반 팁은 15초마다 바꾼다
+                String s = guide.advise(lines, (int) (SystemClock.elapsedRealtime() / 15_000));
+                if (s != null) { quiet = 0; if (!s.equals(last)) overlay.say(s); last = s; }
+                else if (asked) { quiet = 0; last = ""; overlay.say("이 화면에서는 알려 드릴 공략을 찾지 못했어요."); }
+                else if (++quiet == 4) { last = ""; overlay.say(""); }
+            }
+            next(waitMs);
         });
     }
 
@@ -193,6 +225,7 @@ public class CoachService extends Service implements Overlay.Actions {
         if (overlay != null) overlay.close();
         if (grabber != null) grabber.close();
         if (projection != null) projection.stop();
+        if (reader != null) reader.close();
         Coach c = coach;
         if (c != null) net.execute(c::close);
         net.shutdown();

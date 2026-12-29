@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 /** 설정과 사용량. 앱 전용 저장소에만 남는다. */
 final class Prefs {
     static final String[] MODELS = {"claude-opus-5-6", "claude-haiku-5-5"};
+    static final int FREE = 0; // 분석 방식 0 = 폰에서 무료, 그다음부터 MODELS 순서
     // 100만 토큰당 달러 {입력, 출력}
     private static final double[][] PRICES = {{4, 20}, {0.1, 0.5}};
     static final int[] SECONDS = {5, 10, 20, 0}; // 0 = 버튼을 누를 때만
@@ -16,11 +17,14 @@ final class Prefs {
 
     String key() { return sp.getString("key", ""); }
     String hero() { return sp.getString("hero", ""); }
-    int model() { return Math.min(sp.getInt("model", 0), MODELS.length - 1); }
+    String memo() { return sp.getString("memo", ""); }
+    int weapon() { return Math.min(sp.getInt("weapon", 0), Guide.WEAPONS.length - 1); }
+    int mode() { return Math.min(sp.getInt("mode", FREE), MODELS.length); }
     int interval() { return Math.min(sp.getInt("interval", 1), SECONDS.length - 1); }
 
-    void save(String key, String hero, int model, int interval) {
-        sp.edit().putString("key", key).putString("hero", hero).putInt("model", model).putInt("interval", interval).apply();
+    void save(int mode, int weapon, String memo, String key, String hero, int interval) {
+        sp.edit().putInt("mode", mode).putInt("weapon", weapon).putString("memo", memo)
+            .putString("key", key).putString("hero", hero).putInt("interval", interval).apply();
     }
 
     int calls() { return sp.getInt("calls", 0); }
