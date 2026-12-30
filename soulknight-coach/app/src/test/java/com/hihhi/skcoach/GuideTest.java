@@ -70,6 +70,7 @@ public class GuideTest {
     @Test public void remembersBossForAWhile() {
         Guide g = new Guide(0, "");
         g.advise(List.of(new Line("아누비스", .5f, .5f)), 10);
+        assertTrue(g.advise(List.of(), 12).startsWith("아누비스")); // 체력 표시를 못 읽어도 기억한다
         assertTrue(g.advise(OK, 12).startsWith("아누비스"));
         assertTrue(g.advise(hud("2/7", "3/6", "180/200"), 12).startsWith("체력 2"));
         assertFalse(g.advise(OK, 30).startsWith("아누비스"));

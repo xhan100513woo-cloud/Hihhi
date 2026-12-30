@@ -21,6 +21,7 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.Display;
+import android.widget.Toast;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -42,7 +43,7 @@ public class CoachService extends Service implements Overlay.Actions {
     private Coach coach;   // AI 방식일 때만
     private Reader reader; // 무료 방식일 때만
     private Guide guide;
-    private int quiet;     // 할 말이 없던 횟수
+    private int noFrame;   // 화면을 받지 못한 횟수
     private DisplayManager displays;
     private boolean auto, busy, closed, ownSize;
     private int waitMs, strikes;
@@ -73,7 +74,7 @@ public class CoachService extends Service implements Overlay.Actions {
         Notification n = notification();
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
         else startForeground(1, n);
-        try { begin(i); } catch (RuntimeException e) { Log.e("coach", "시작 실패", e); stopSelf(); }
+        try { begin(i); } catch (RuntimeException e) { Log.e("coach", "시작 실패", e); quit("코치를 시작하지 못했어요: " + e.getClass().getSimpleName()); }
         return START_NOT_STICKY;
     }
 
@@ -83,9 +84,9 @@ public class CoachService extends Service implements Overlay.Actions {
         displays = getSystemService(DisplayManager.class);
         projection = getSystemService(MediaProjectionManager.class)
             .getMediaProjection(i.getIntExtra("code", 0), i.getParcelableExtra("data"));
-        if (projection == null) { stopSelf(); return; }
+        if (projection == null) { quit("화면 공유를 시작하지 못했어요. 다시 켜 주세요."); return; }
         projection.registerCallback(new MediaProjection.Callback() {
-            @Override public void onStop() { stopSelf(); }
+            @Override public void onStop() { if (!closed) quit("화면 공유가 끊겨 코치가 꺼졌어요. 앱에서 다시 켜 주세요."); }
             // 안드로이드 14부터 찍히는 크기를 알려 준다. 화면 전체를 공유할 때도 오므로 크기로 구분한다
             @Override public void onCapturedContentResize(int w, int h) {
                 if (closed || grabber == null || w <= 0 || h <= 0) return;
@@ -109,6 +110,12 @@ public class CoachService extends Service implements Overlay.Actions {
         overlay.state(auto, false);
         overlay.say(auto ? "코치 준비 완료. 게임을 켜면 공략이 여기에 나와요." : "코치 준비 완료. 버튼을 누르면 지금 화면을 분석해요.");
         next(5000);
+    }
+
+    /** 조용히 사라지면 고장처럼 보이므로 이유를 알리고 끝낸다. */
+    private void quit(String why) {
+        Toast.makeText(getApplicationContext(), why, Toast.LENGTH_LONG).show();
+        stopSelf();
     }
 
     @SuppressWarnings("deprecation")
@@ -138,10 +145,11 @@ public class CoachService extends Service implements Overlay.Actions {
         if (!asked && !getSystemService(PowerManager.class).isInteractive()) { next(waitMs); return; }
         Bitmap frame = grabber.frame();
         if (frame == null) {
-            if (asked) overlay.say("아직 화면을 받지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+            if (asked || ++noFrame >= 5) show("화면을 받지 못하고 있어요.\n코치를 껐다 켜고 '전체 화면' 공유를 골라 보세요.");
             next(1000);
             return;
         }
+        noFrame = 0;
         if (reader != null) { readFree(frame, asked); return; }
         int[] digest = ScreenGrabber.digest(frame);
         if (!asked && ScreenGrabber.same(seen, digest)) { next(waitMs); return; } // 멈춘 화면에는 비용을 쓰지 않는다
@@ -171,17 +179,38 @@ public class CoachService extends Service implements Overlay.Actions {
             busy = false;
             if (err != null) {
                 Log.w("coach", "글자 읽기 실패", err);
-                if (asked) overlay.say("글자를 읽지 못했어요. 다시 눌러 주세요.");
+                show("글자 읽기 오류: " + err.getMessage());
             } else {
                 if (BuildConfig.DEBUG) Log.i("coach", "읽은 글자: " + lines);
                 // 일반 팁은 15초마다 바꾼다
-                String s = guide.advise(lines, (int) (SystemClock.elapsedRealtime() / 15_000));
-                if (s != null) { quiet = 0; if (!s.equals(last)) overlay.say(s); last = s; }
-                else if (asked) { quiet = 0; last = ""; overlay.say("이 화면에서는 알려 드릴 공략을 찾지 못했어요."); }
-                else if (++quiet == 4) { last = ""; overlay.say(""); }
+                int turn = (int) (SystemClock.elapsedRealtime() / 15_000);
+                String s = guide.advise(lines, turn);
+                // 버튼을 누르면 무엇을 읽었는지 보여 준다. 공략이 틀릴 때 원인을 찾는 단서가 된다
+                if (asked) { overlay.say(report(frame, lines, s)); last = ""; next(6000); return; }
+                show(s != null ? s : lines.isEmpty() ? empty(frame) : "아는 글자를 찾는 중…\n" + Guide.tip(turn));
             }
             next(waitMs);
         });
+    }
+
+    /** 같은 말이면 다시 그리지 않는다. */
+    private void show(String s) {
+        if (!s.equals(last)) overlay.say(s);
+        last = s;
+    }
+
+    private static String empty(Bitmap frame) {
+        for (int v : ScreenGrabber.digest(frame))
+            if (v > 12) return "화면은 보이는데 읽을 글자가 없어요.";
+        return "화면이 까맣게만 보여요.\n코치를 껐다 켜고 '전체 화면' 공유를 골라 보세요.";
+    }
+
+    private static String report(Bitmap frame, List<Guide.Line> lines, String advice) {
+        if (lines.isEmpty()) return empty(frame);
+        StringBuilder sb = new StringBuilder();
+        for (Guide.Line l : lines) sb.append(sb.length() == 0 ? "" : " | ").append(l.text());
+        String read = sb.length() > 90 ? sb.substring(0, 90) + "…" : sb.toString();
+        return (advice != null ? advice : "아는 글자가 없어요.") + "\n[읽은 글자] " + read;
     }
 
     private void done(Coach.Advice a, Throwable err, int[] digest, boolean asked) {

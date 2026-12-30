@@ -77,7 +77,7 @@ final class Guide {
         if (pick != null) return pick;
 
         int[][] hud = hud(lines);
-        if (hud == null) return null;
+        if (hud == null) return remembered(turn);
         List<String> out = new ArrayList<>();
         int[] hp = hud[0], armor = hud[1], energy = hud[2];
         if (hp != null && hp[0] * 10 <= hp[1] * 4) out.add("체력 " + hp[0] + " 남음! 물약이나 회복을 먼저 찾으세요");
@@ -85,9 +85,13 @@ final class Guide {
         if (energy != null && energy[0] * 100 <= energy[1] * 15) out.add("에너지 부족! 소모 적은 무기로 바꾸세요");
         if (!out.isEmpty()) return String.join("\n", out);
         // 이름은 등장할 때 잠깐만 보일 수 있어 싸우는 동안 공략을 계속 보여 준다
-        if (boss != null && turn - bossTurn <= REMEMBER) return boss.text();
-        return TIPS[Math.floorMod(turn, TIPS.length)];
+        String b = remembered(turn);
+        return b != null ? b : tip(turn);
     }
+
+    private String remembered(int turn) { return boss != null && turn - bossTurn <= REMEMBER ? boss.text() : null; }
+
+    static String tip(int turn) { return TIPS[Math.floorMod(turn, TIPS.length)]; }
 
     private String buffs(List<Line> lines) {
         record Hit(Buff b, int score) {}
