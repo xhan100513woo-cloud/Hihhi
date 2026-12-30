@@ -28,3 +28,11 @@ JDK 17 이상, Android SDK 35, Gradle 8.13 이상이 필요합니다.
 gradle testDebugUnitTest assembleDebug
 ```
 가짜 서버로 시험하려면 `-PbaseUrl=http://10.0.2.2:8787` 을 붙입니다 (디버그 빌드 전용).
+
+## 보스 공략 출처
+플레이어가 쓴 글이라 버전에 따라 다를 수 있습니다. 한국어로 요약했습니다.
+- [TapTap: 거의 모든 보스 평가 (2025-10)](https://www.taptap.cn/moment/728551354510869764)
+- [4399: 보스 도감과 공략 (2017)](https://news.4399.com/lhqs/xinde/m/767233.html)
+- [Gamersky: 숲·설원 보스 (2018)](https://www.gamersky.com/handbook/201808/1086957_3.shtml)
+- [TapTap: 망령왕](https://www.taptap.cn/moment/15226318090143739), [3DM: 머리없는 기사](https://shouyou.3dmgame.com/gl/147056.html), [3DM: 퀸](https://shouyou.3dmgame.com/gl/403114.html)
+- 무한 암흑 군주, 화산 보스 일부, Night Wanderer는 본문이 아니라 검색 요약으로 확인했습니다.

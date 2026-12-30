@@ -48,7 +48,7 @@ public class GuideTest {
     }
 
     @Test public void bossSurvivesOneWrongLetter() {
-        assertTrue(ask(0, "고블린 제사강").contains("충격파"));
+        assertTrue(ask(0, "고블린 제사강").contains("운석"));
         assertTrue(ask(0, "해골왕").contains("유도탄"));
     }
 
