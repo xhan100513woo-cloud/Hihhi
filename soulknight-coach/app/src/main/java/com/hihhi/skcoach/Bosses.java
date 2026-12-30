@@ -66,19 +66,19 @@ final class Bosses {
         new Boss("순수함의 시련", "바이올렛 경", "체력이 가장 많지만 공격은 피하기 쉬워요\n서두르지 말고 천천히 잡으세요", "Sir Violet"),
         new Boss("순수함의 시련", "버단트 경", "서 있는 자리가 중요해요\n공격보다 피하기를 먼저 생각하세요", "Sir Verdant"),
         new Boss("공허 모드", "공허", "맞히기 쉽고 공격도 피하기 쉬워요\n용암이나 부하 같은 방의 위험을 조심하기", "The Void"),
-        new Boss("공허 모드", "진정한 공허", "", "The True Void"),
-        new Boss("기원의 장", "에어벤더", "", "Airbender"),
-        new Boss("기원의 장", "외계 침략자", "", "Alien Invaders"),
-        new Boss("기원의 장", "외계인 우주 모함", "", "Alien Aircraft Carrier"),
+        new Boss("공허 모드", "진정한 공허", "빨간 표시가 뜨면 바로 벗어나세요\n마법진 위에서는 스킬을 못 쓰니 피하기", "The True Void"),
+        new Boss("기원의 장", "에어벤더", "공격이 두 가지뿐이라 쉬운 편이에요\n돌진 주먹과 에너지파만 피하세요", "Airbender"),
+        new Boss("기원의 장", "외계 침략자", "레이저 UFO처럼 싸우세요. 탄은 근접으로 지우기\n돌진과 유도 로켓 2발을 조심하세요", "Alien Invaders"),
+        new Boss("기원의 장", "외계인 우주 모함", "약점 4곳을 다 부숴야 피해가 들어가요\n빨간 레이저가 켜지면 가운데로 피하기", "Alien Aircraft Carrier"),
         new Boss("몬스터의 각성", "숲의 악몽", "", "Forest Nightmare"),
-        new Boss("시즌 모드", "그림자 대암흑기사", "", "대암흑그림자기사", "Dark Shadow Grand Knight"),
-        new Boss("시즌 모드", "거대 암흑 게", "", "Giant Dark Crab"),
+        new Boss("시즌 모드", "그림자 대암흑기사", "대암흑기사와 같지만 갈라지는 탄이 폭발해요\n부활용 금화를 남겨 두세요", "대암흑그림자기사", "Dark Shadow Grand Knight"),
+        new Boss("시즌 모드", "거대 암흑 게", "탄은 사이 틈으로 지나가며 공격하세요\n바닥 가시가 나오면 바로 멀리 떨어지기", "Giant Dark Crab"),
         new Boss("시즌 모드", "감시자", "레이저는 쏘기 시작한 쪽 구석이 안전해요\n못 피하면 가장자리로 떨어져서 넘기세요", "Warden"),
-        new Boss("시즌 모드", "나무 마왕", "", "Dendroid King"),
-        new Boss("시즌 모드", "안개의 마녀", "", "Witch of the Mist"),
+        new Boss("시즌 모드", "나무 마왕", "바위 같은 엄폐물 뒤에 숨으세요\n탄이 멈추면 나와서 몰아서 공격하기", "Dendroid King"),
+        new Boss("시즌 모드", "안개의 마녀", "안개꽃부터 부수세요. 두면 체력이 빠져요\n보스 체력이 절반 되기 전에 꽃을 다 치우기", "Witch of the Mist"),
         new Boss("시즌 모드", "밤의 방랑자", "멀리서 쏘는 무기로 상대하세요", "Night Wanderer"),
-        new Boss("시즌 모드", "TV 폭군", "", "TV폭군", "TV Tyrant"),
-        new Boss("시즌 모드", "허세 부리는 프로듀서", "", "프로듀서분신", "Pretentious Producer"));
+        new Boss("시즌 모드", "TV 폭군", "체력이 2000 줄 때마다 잠깐 무적이 돼요\n그때 부르는 부하부터 치우세요", "TV폭군", "TV Tyrant"),
+        new Boss("시즌 모드", "허세 부리는 프로듀서", "분신은 앞으로 세게 돌진하니 옆으로 피하기\n지팡이를 띄우면 사방으로 탄을 4번 쏴요", "프로듀서분신", "Pretentious Producer"));
 
     /** 화면에서 읽은 줄에서 보스를 찾는다. 없으면 null. */
     static Boss find(List<Guide.Line> lines) {

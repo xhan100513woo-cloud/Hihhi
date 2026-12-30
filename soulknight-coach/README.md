@@ -37,5 +37,7 @@ gradle testDebugUnitTest assembleDebug
 - [TapTap: 망령왕](https://www.taptap.cn/moment/15226318090143739), [3DM: 머리없는 기사](https://shouyou.3dmgame.com/gl/147056.html), [3DM: 퀸](https://shouyou.3dmgame.com/gl/403114.html)
 - [3DM: 무한 암흑 군주](https://shouyou.3dmgame.com/gl/253379.html), [3DM: 아누비스](https://shouyou.3dmgame.com/gl/147073.html), [18183: 아기 드래곤 형제](https://m.18183.com/yqqs/201808/1154154.html)
 - [3DM: 부활절 토끼](https://shouyou.3dmgame.com/gl/162657.html), [ali213: 감시자](https://m.ali213.net/news/gl2208/888273.html)
+- [TapTap: 거대 암흑 게](https://www.taptap.cn/moment/178115794717115574), [TapTap: 안개의 마녀](https://www.taptap.cn/moment/736265679375695949), [샤오미: 외계인 우주 모함](https://game.xiaomi.com/viewpoint/1398940959_1659387858456_100)
+- 진정한 공허, 에어벤더, 외계 침략자, 그림자 대암흑기사, 나무 마왕, TV 폭군, 허세 부리는 프로듀서는 본문을 열지 못해 검색 요약만 보고 썼습니다. 숲의 악몽은 공략을 찾지 못했습니다.
 - 보스 이름과 지역은 나무위키 "소울 나이트/보스" 목차를 따랐습니다.
 - 밤의 방랑자(Night Wanderer)는 본문이 아니라 검색 요약으로 확인했습니다.

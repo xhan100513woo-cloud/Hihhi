@@ -7,8 +7,8 @@ android {
         applicationId 'com.hihhi.skcoach'
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName '2.5'
+        versionCode 8
+        versionName '2.6'
         // 디버그 빌드에서만 가짜 서버로 시험할 때 사용: -PbaseUrl=http://10.0.2.2:8787
         buildConfigField 'String', 'BASE_URL', '""'
     }
