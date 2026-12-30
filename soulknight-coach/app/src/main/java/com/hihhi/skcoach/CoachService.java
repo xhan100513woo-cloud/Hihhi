@@ -45,6 +45,7 @@ public class CoachService extends Service implements Overlay.Actions {
     private Guide guide;
     private int noFrame;   // 화면을 받지 못한 횟수
     private DisplayManager displays;
+    private boolean pressed; // 분석하는 동안 버튼을 눌렀는지
     private boolean auto, busy, closed, ownSize;
     private int waitMs, strikes;
     private int[] seen;
@@ -141,8 +142,17 @@ public class CoachService extends Service implements Overlay.Actions {
     }
 
     private void run(boolean asked) {
-        if (closed || busy) return;
+        if (closed) return;
+        if (busy) { // 읽는 중에 누른 것도 잊지 않고, 끝나면 답한다
+            if (asked) { pressed = true; overlay.say("읽는 중이에요…"); last = ""; }
+            return;
+        }
         if (!asked && !getSystemService(PowerManager.class).isInteractive()) { next(waitMs); return; }
+        if (onChange != null) { // 우리 설정 화면에 적힌 보스 이름을 게임으로 착각하지 않게 한다
+            if (asked) overlay.say("소울나이트를 켠 뒤에 눌러 주세요.");
+            next(1000);
+            return;
+        }
         Bitmap frame = grabber.frame();
         if (frame == null) {
             if (asked || ++noFrame >= 5) show("화면을 받지 못하고 있어요.\n코치를 껐다 켜고 '전체 화면' 공유를 골라 보세요.");
@@ -170,24 +180,27 @@ public class CoachService extends Service implements Overlay.Actions {
         });
     }
 
-    private void readFree(Bitmap frame, boolean asked) {
+    private void readFree(Bitmap frame, boolean tapped) {
         busy = true;
         // 우리 창의 글자를 다시 읽지 않게 한다. 앱 창 하나만 찍힐 때는 우리 창이 없다
         List<Rect> skip = ownSize ? List.of() : overlay.bounds(frame.getWidth(), frame.getHeight());
         reader.read(frame, skip, (lines, err) -> {
             if (closed) return;
             busy = false;
+            boolean asked = tapped || pressed;
+            pressed = false;
             if (err != null) {
                 Log.w("coach", "글자 읽기 실패", err);
                 show("글자 읽기 오류: " + err.getMessage());
             } else {
                 if (BuildConfig.DEBUG) Log.i("coach", "읽은 글자: " + lines);
                 // 일반 팁은 15초마다 바꾼다
+                if (Guide.ownScreen(lines)) { show("소울나이트를 켜면 공략이 여기에 나와요."); next(waitMs); return; }
                 int turn = (int) (SystemClock.elapsedRealtime() / 15_000);
                 String s = guide.advise(lines, turn);
                 // 버튼을 누르면 무엇을 읽었는지 보여 준다. 공략이 틀릴 때 원인을 찾는 단서가 된다
-                if (asked) { overlay.say(report(frame, lines, s)); last = ""; next(6000); return; }
-                show(s != null ? s : lines.isEmpty() ? empty(frame) : "아는 글자를 찾는 중…\n" + Guide.tip(turn));
+                if (asked) { overlay.say(report(lines, s)); last = ""; next(6000); return; }
+                show(s != null ? s : lines.isEmpty() ? EMPTY : "아는 글자를 찾는 중…\n" + Guide.tip(turn));
             }
             next(waitMs);
         });
@@ -199,23 +212,21 @@ public class CoachService extends Service implements Overlay.Actions {
         last = s;
     }
 
-    private static String empty(Bitmap frame) {
-        for (int v : ScreenGrabber.digest(frame))
-            if (v > 12) return "화면은 보이는데 읽을 글자가 없어요.";
-        return "화면이 까맣게만 보여요.\n코치를 껐다 켜고 '전체 화면' 공유를 골라 보세요.";
-    }
+    private static final String EMPTY = "화면에서 글자를 못 읽었어요.\n게임 중에도 계속 이러면 코치를 껐다 켜고 '전체 화면' 공유를 골라 보세요.";
 
-    private static String report(Bitmap frame, List<Guide.Line> lines, String advice) {
-        if (lines.isEmpty()) return empty(frame);
+    private static String report(List<Guide.Line> lines, String advice) {
+        if (lines.isEmpty()) return EMPTY;
         StringBuilder sb = new StringBuilder();
         for (Guide.Line l : lines) sb.append(sb.length() == 0 ? "" : " | ").append(l.text());
         String read = sb.length() > 90 ? sb.substring(0, 90) + "…" : sb.toString();
         return (advice != null ? advice : "아는 글자가 없어요.") + "\n[읽은 글자] " + read;
     }
 
-    private void done(Coach.Advice a, Throwable err, int[] digest, boolean asked) {
+    private void done(Coach.Advice a, Throwable err, int[] digest, boolean tapped) {
         if (closed) return;
         busy = false;
+        boolean asked = tapped || pressed;
+        pressed = false;
         int delay = waitMs;
         if (err != null) {
             overlay.say(Coach.explain(err));

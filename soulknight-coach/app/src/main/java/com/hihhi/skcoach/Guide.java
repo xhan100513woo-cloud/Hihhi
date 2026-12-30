@@ -151,6 +151,15 @@ final class Guide {
         return new int[][]{both ? small.get(0) : null, both ? small.get(1) : null, energy};
     }
 
+    /** 코치 앱의 설정 화면이나 보스 목록인지. 거기 적힌 보스 이름을 게임으로 착각하지 않게 한다. */
+    static boolean ownScreen(List<Line> lines) {
+        for (Line l : lines) {
+            String t = squash(l.text());
+            for (String w : new String[]{"소울나이트코치", "분석방식", "내공략메모", "보스공략"}) if (t.contains(w)) return true;
+        }
+        return false;
+    }
+
     static String squash(String s) { return s.replaceAll("[\\s·.,]", ""); }
 
     /** 낱말이 들어 있는지. 네 글자부터는 한 글자쯤 잘못 읽힌 것도 받아 준다. */

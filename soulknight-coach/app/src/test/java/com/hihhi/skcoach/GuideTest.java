@@ -75,4 +75,9 @@ public class GuideTest {
         assertTrue(g.advise(hud("2/7", "3/6", "180/200"), 12).startsWith("체력 2"));
         assertFalse(g.advise(OK, 30).startsWith("아누비스"));
     }
+
+    @Test public void ignoresOurOwnScreen() {
+        assertTrue(Guide.ownScreen(List.of(new Line("내 공략 메모 (선택)", .1f, .4f), new Line("해골왕: 왼쪽으로 돌면서 쏘기", .1f, .5f))));
+        assertFalse(Guide.ownScreen(List.of(new Line("소울나이트", .4f, .2f), new Line("해골왕", .4f, .5f))));
+    }
 }
