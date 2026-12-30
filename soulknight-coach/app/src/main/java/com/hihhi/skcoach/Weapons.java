@@ -13,10 +13,11 @@ final class Weapons {
 
     /**
      * low~high: 한 발 피해. 모으는 정도나 형태에 따라 다르면 범위다. shots: 한 번 공격에 나가는 발수.
+     * realName: 한국어판에서 쓰는 이름을 확인했는지. 아니면 뜻을 옮긴 이름이다.
      * rate: 초당 공격 횟수, 모르면 0. measured: 실제로 잰 횟수인지. simple: 위력이 하나로 정해진 무기인지.
      */
     record Weapon(String name, String grade, String type, double low, double high, double shots, double energyLow, double energy,
-                  double crit, String critKind, double spread, double rate, boolean measured, String effects, boolean simple) {
+                  double crit, String critKind, double spread, double rate, boolean measured, String effects, boolean simple, boolean realName) {
         /** 치명타가 두 배 피해인 무기만 평균에 넣는다. 치명타가 얼리기 같은 효과인 무기는 피해가 늘지 않는다. */
         double average() { return critKind.equals("두배") ? 1 + Math.max(-1, Math.min(crit, 100) / 100) : 1; }
         double hit() { return high * shots * average(); }
@@ -25,7 +26,7 @@ final class Weapons {
         double perEnergy() { return energy == 0 ? Double.POSITIVE_INFINITY : hit() / energy; }
 
         String line() {
-            return name + "  [" + grade + " " + type + "]\n"
+            return name + (realName ? "" : " ※") + "  [" + grade + " " + type + "]\n"
                 + (rate > 0 ? "초당 약 " + n(dps()) : "한 번에 " + (simple ? "" : "최대 ") + n(hit()))
                 + " · " + (energy == 0 ? "에너지 안 씀" : "에너지 1당 " + n(perEnergy()));
         }
@@ -37,9 +38,9 @@ final class Weapons {
         List<Weapon> out = new ArrayList<>();
         for (String l : tsv.split("\n")) {
             String[] c = l.split("\t", -1);
-            if (c.length != 15) continue;
+            if (c.length != 16) continue;
             out.add(new Weapon(c[0], c[1], c[2], d(c[3]), d(c[4]), d(c[5]), d(c[6]), d(c[7]), d(c[8]), c[9], d(c[10]), d(c[11]),
-                c[12].equals("측정"), c[13], c[14].equals("1")));
+                c[12].equals("측정"), c[13], c[14].equals("1"), c[15].equals("1")));
         }
         return out;
     }
@@ -113,6 +114,7 @@ final class Weapons {
         if (!w.simple()) s.append("\n· 모으는 정도나 형태에 따라 피해가 달라요");
         if (w.effects().contains("관통")) s.append("\n· 적이 한 줄로 섰을 때 쏘면 여러 마리가 맞아요");
         if (w.effects().contains("기절") || w.effects().contains("얼림")) s.append("\n· 적을 멈출 수 있어 보스전에 도움이 돼요");
+        if (!w.realName()) s.append("\n\n※ 뜻을 옮긴 이름이라 게임과 다를 수 있어요");
         return s.toString();
     }
 }

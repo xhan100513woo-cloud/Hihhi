@@ -34,7 +34,8 @@ public class WeaponsTest {
         assertTrue(Weapons.find(all, "스노우폭스", null, 0).size() >= 4);
         assertTrue(Weapons.find(all, "2 1 5 0", null, 0).contains(get("샷건 M2")));
         assertFalse(Weapons.find(all, "2 1 5 9", null, 0).contains(get("샷건 M2")));
-        assertTrue(Weapons.find(all, "40", null, 0).stream().anyMatch(w -> w.name().startsWith("40미터")));
+        assertTrue(Weapons.find(all, "40", null, 0).stream().anyMatch(w -> w.name().startsWith("40m")));
+        assertTrue(get("구닥다리 권총").realName() && !get("구닥다리 권총").line().contains("※"));
         assertTrue(Weapons.find(all, "없는무기", null, 0).isEmpty());
     }
 

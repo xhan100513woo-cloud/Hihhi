@@ -83,7 +83,7 @@ public class WeaponsActivity extends Activity {
             sort.getSelectedItemPosition());
         List<String> lines = new ArrayList<>();
         for (Weapons.Weapon w : shown) lines.add(w.line());
-        count.setText(shown.size() + "종 · 이름은 뜻을 옮긴 것이라 게임과 다를 수 있어요\n자료: 모에걸백과 (CC BY-NC-SA 4.0), 초당 횟수: 시유 측정");
+        count.setText(shown.size() + "종 · ※는 뜻을 옮긴 이름이라 게임과 다를 수 있어요\n자료: 모에걸백과 (CC BY-NC-SA 4.0), 초당 횟수: 시유 측정");
         list.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, lines));
     }
 
