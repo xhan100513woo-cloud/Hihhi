@@ -199,7 +199,13 @@ public class CoachService extends Service implements Overlay.Actions {
                 int turn = (int) (SystemClock.elapsedRealtime() / 15_000);
                 String s = guide.advise(lines, turn);
                 // 버튼을 누르면 무엇을 읽었는지 보여 준다. 공략이 틀릴 때 원인을 찾는 단서가 된다
-                if (asked) { overlay.say(report(lines, s)); last = ""; next(6000); return; }
+                if (asked) {
+                    Bosses.Boss b = guide.fighting(turn);
+                    overlay.say(b != null ? b.full() : report(lines, s));
+                    last = "";
+                    next(b != null ? 20_000 : 6000); // 상세 공략은 길어서 읽을 시간을 준다
+                    return;
+                }
                 show(s != null ? s : lines.isEmpty() ? EMPTY : "아는 글자를 찾는 중…\n" + Guide.tip(turn));
             }
             next(waitMs);

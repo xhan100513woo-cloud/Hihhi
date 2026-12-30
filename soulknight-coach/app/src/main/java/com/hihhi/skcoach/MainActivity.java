@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
         text("한 줄에 하나씩 '낱말: 조언'으로 적으면, 그 낱말이 게임 화면에 보일 때 조언이 나옵니다.", 13);
 
         button("보스 공략 모두 보기 (" + Bosses.ALL.size() + "종)").setOnClickListener(v ->
-            new AlertDialog.Builder(this).setTitle("보스 공략").setMessage(Bosses.book()).setPositiveButton("닫기", null).show());
+            book());
 
         paid = section(page);
         text("Claude API 키", 14);
@@ -111,6 +111,16 @@ public class MainActivity extends Activity {
                 + "글자가 없는 장면이나 적의 움직임은 알아보지 못합니다. 글자 인식 기능(Google ML Kit)이 성능 통계를 Google에 보낼 수 있습니다."
             : "AI 방식은 켜져 있는 동안 화면을 Anthropic 서버로 전송합니다. 다른 앱을 쓸 때는 꺼 주세요.");
         usage.setText(String.format(Locale.KOREA, "지금까지 %d번 분석, 약 $%.3f 사용", prefs.calls(), prefs.dollars()));
+    }
+
+    /** 보스 목록. 이름을 누르면 상세 공략이 열리고, 닫으면 목록으로 돌아온다. */
+    private void book() {
+        String[] names = new String[Bosses.ALL.size()];
+        for (int i = 0; i < names.length; i++) names[i] = Bosses.ALL.get(i).area() + " · " + Bosses.ALL.get(i).name();
+        AlertDialog list = new AlertDialog.Builder(this).setTitle("보스 공략").setItems(names, null).setPositiveButton("닫기", null).create();
+        list.getListView().setOnItemClickListener((a, v, i, id) ->
+            new AlertDialog.Builder(this).setTitle("보스 공략").setMessage(Bosses.ALL.get(i).full()).setPositiveButton("목록으로", null).show());
+        list.show();
     }
 
     private void press() {

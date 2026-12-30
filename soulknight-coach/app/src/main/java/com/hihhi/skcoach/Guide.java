@@ -72,7 +72,7 @@ final class Guide {
 
         for (String[] m : memos) if (has(all, m[0])) return m[1];
         Bosses.Boss now = Bosses.find(lines);
-        if (now != null) { boss = now; bossTurn = turn; return now.text(); }
+        if (now != null) { boss = now; bossTurn = turn; return now.text(turn); }
         String pick = buffs(lines);
         if (pick != null) return pick;
 
@@ -89,7 +89,10 @@ final class Guide {
         return b != null ? b : tip(turn);
     }
 
-    private String remembered(int turn) { return boss != null && turn - bossTurn <= REMEMBER ? boss.text() : null; }
+    private String remembered(int turn) { return fighting(turn) != null ? boss.text(turn) : null; }
+
+    /** 지금 싸우고 있을 보스. 없으면 null. */
+    Bosses.Boss fighting(int turn) { return boss != null && turn - bossTurn <= REMEMBER ? boss : null; }
 
     static String tip(int turn) { return TIPS[Math.floorMod(turn, TIPS.length)]; }
 

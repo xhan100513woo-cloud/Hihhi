@@ -13,6 +13,19 @@ final class Bosses {
         String text() {
             return name + (tip.isEmpty() ? " (일반 요령)\n" + COMMON : "\n" + tip);
         }
+
+        /** 싸우는 동안 보여 줄 말. 짧은 공략 밑에 상세 내용을 한 줄씩 돌려 보여 준다. */
+        String text(int turn) {
+            List<String> d = Details.of(name);
+            return d.isEmpty() ? text() : text() + "\n▶ " + d.get(Math.floorMod(turn, d.size()));
+        }
+
+        /** 짧은 공략과 상세 내용 전부. */
+        String full() {
+            StringBuilder sb = new StringBuilder(text());
+            for (String l : Details.of(name)) sb.append("\n· ").append(l);
+            return sb.toString();
+        }
     }
 
     static final String COMMON = "공격이 끝난 뒤의 빈틈에 쏘세요\n기둥을 사이에 두고 돌며 피하세요";
@@ -111,15 +124,4 @@ final class Bosses {
     }
 
     private static String key(String s) { return Guide.squash(s).replaceAll("['’]", "").toLowerCase(Locale.ROOT); }
-
-    /** 설정 화면에서 보여 줄 전체 목록. */
-    static String book() {
-        StringBuilder sb = new StringBuilder();
-        String area = "";
-        for (Boss b : ALL) {
-            if (!b.area().equals(area)) sb.append("■ ").append(area = b.area()).append("\n\n");
-            sb.append(b.name()).append('\n').append(b.tip().isEmpty() ? "(확인된 공략이 아직 없어요)" : b.tip()).append("\n\n");
-        }
-        return sb.toString().trim();
-    }
 }

@@ -76,6 +76,22 @@ public class GuideTest {
         assertFalse(g.advise(OK, 30).startsWith("아누비스"));
     }
 
+    @Test public void everyDetailBelongsToABoss() {
+        for (String n : Details.names()) assertTrue(n, Bosses.ALL.stream().anyMatch(b -> b.name().equals(n)));
+        for (Bosses.Boss b : Bosses.ALL)
+            if (b.tip().isEmpty()) assertTrue(b.name(), Details.of(b.name()).isEmpty());
+            else assertTrue(b.name(), Details.of(b.name()).size() >= 2);
+    }
+
+    @Test public void detailsRotateDuringTheFight() {
+        Guide g = new Guide(0, "");
+        String a = g.advise(List.of(new Line("아누비스", .5f, .5f)), 10), b = g.advise(OK, 11);
+        assertTrue(a.contains("▶") && b.contains("▶"));
+        assertNotEquals(a, b);
+        assertTrue(g.fighting(11).full().contains("미라와 회복시키는"));
+        assertNull(g.fighting(30));
+    }
+
     @Test public void ignoresOurOwnScreen() {
         assertTrue(Guide.ownScreen(List.of(new Line("내 공략 메모 (선택)", .1f, .4f), new Line("해골왕: 왼쪽으로 돌면서 쏘기", .1f, .5f))));
         assertFalse(Guide.ownScreen(List.of(new Line("소울나이트", .4f, .2f), new Line("해골왕", .4f, .5f))));
