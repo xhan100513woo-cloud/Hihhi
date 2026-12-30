@@ -35,4 +35,5 @@ gradle testDebugUnitTest assembleDebug
 - [4399: 보스 도감과 공략 (2017)](https://news.4399.com/lhqs/xinde/m/767233.html)
 - [Gamersky: 숲·설원 보스 (2018)](https://www.gamersky.com/handbook/201808/1086957_3.shtml)
 - [TapTap: 망령왕](https://www.taptap.cn/moment/15226318090143739), [3DM: 머리없는 기사](https://shouyou.3dmgame.com/gl/147056.html), [3DM: 퀸](https://shouyou.3dmgame.com/gl/403114.html)
-- 무한 암흑 군주, 화산 보스 일부, Night Wanderer는 본문이 아니라 검색 요약으로 확인했습니다.
+- [3DM: 무한 암흑 군주](https://shouyou.3dmgame.com/gl/253379.html), [3DM: 아누비스](https://shouyou.3dmgame.com/gl/147073.html), [18183: 아기 드래곤 형제](https://m.18183.com/yqqs/201808/1154154.html)
+- Night Wanderer는 본문이 아니라 검색 요약으로 확인했습니다.
