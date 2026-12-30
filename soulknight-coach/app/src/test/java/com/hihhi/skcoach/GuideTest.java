@@ -49,7 +49,7 @@ public class GuideTest {
 
     @Test public void bossSurvivesOneWrongLetter() {
         assertTrue(ask(0, "고블린 제사강").contains("운석"));
-        assertTrue(ask(0, "해골왕").contains("유도탄"));
+        assertTrue(ask(0, "해골왕").contains("힘을 모을"));
     }
 
     @Test public void memoWins() {
