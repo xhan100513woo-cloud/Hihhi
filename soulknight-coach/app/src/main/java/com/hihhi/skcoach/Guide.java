@@ -158,7 +158,7 @@ final class Guide {
     static boolean ownScreen(List<Line> lines) {
         for (Line l : lines) {
             String t = squash(l.text());
-            for (String w : new String[]{"소울나이트코치", "분석방식", "내공략메모", "보스공략"}) if (t.contains(w)) return true;
+            for (String w : new String[]{"소울나이트코치", "분석방식", "내공략메모", "보스공략", "무기피해량분석", "피해분석"}) if (t.contains(w)) return true;
         }
         return false;
     }

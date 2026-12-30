@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
 
         button("보스 공략 모두 보기 (" + Bosses.ALL.size() + "종)").setOnClickListener(v ->
             book());
+        button("무기 피해량 분석").setOnClickListener(v -> startActivity(new Intent(this, WeaponsActivity.class)));
 
         paid = section(page);
         text("Claude API 키", 14);
