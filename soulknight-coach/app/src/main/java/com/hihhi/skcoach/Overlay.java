@@ -29,6 +29,7 @@ final class Overlay {
     private final float dp;
     private final Point[] spots = new Point[2]; // 버튼 위치를 세로, 가로 따로 기억한다
     private int side = -1;
+    private static final int LONG = 120; // 이보다 긴 글은 넓은 창에 보여 준다
 
     @SuppressLint("ClickableViewAccessibility")
     Overlay(Context ctx, Actions actions) {
@@ -124,14 +125,30 @@ final class Overlay {
         bp.y = Math.max(0, Math.min(bp.y, s.y - size));
         int gap = Math.round(6 * dp);
         pp.width = Math.min(Math.round(330 * dp), s.x - size - 3 * gap);
+        if (panel.length() > LONG) { // 버튼을 덮지 않게 옆에 남은 만큼만 넓힌다
+            int room = Math.max(bp.x - gap, s.x - bp.x - size - gap);
+            pp.width = Math.max(pp.width, Math.min(Math.round(460 * dp), room));
+        }
         boolean right = bp.x + size + gap + pp.width <= s.x;
         pp.x = right ? bp.x + size + gap : Math.max(0, bp.x - gap - pp.width);
         pp.y = bp.y;
     }
 
+    /** 긴 공략도 화면 밖으로 잘리지 않게 글씨를 줄이고, 아래로 넘치면 위로 올린다. */
+    private void fit() {
+        int tall = screen().y;
+        for (int sp = 14; sp >= 9; sp--) {
+            panel.setTextSize(sp);
+            panel.measure(View.MeasureSpec.makeMeasureSpec(pp.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+            if (panel.getMeasuredHeight() <= tall) break;
+        }
+        pp.y = Math.max(0, Math.min(pp.y, tall - panel.getMeasuredHeight()));
+    }
+
     /** 회전하거나 끌었을 때 화면 안으로 다시 배치한다. */
     void update() {
         place();
+        fit();
         wm.updateViewLayout(bubble, bp);
         wm.updateViewLayout(panel, pp);
     }
@@ -155,6 +172,7 @@ final class Overlay {
     void say(String text) {
         panel.setText(text);
         panel.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        update();
     }
 
     void close() { wm.removeView(bubble); wm.removeView(panel); }

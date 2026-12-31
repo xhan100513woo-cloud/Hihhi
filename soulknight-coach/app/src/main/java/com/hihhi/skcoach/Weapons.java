@@ -25,8 +25,11 @@ final class Weapons {
         /** 에너지 1로 주는 피해. 에너지를 안 쓰면 무한대. */
         double perEnergy() { return energy == 0 ? Double.POSITIVE_INFINITY : hit() / energy; }
 
+        /** 신화 무기는 등급과 종류가 같은 말이라 한 번만 쓴다. */
+        String kind() { return type.startsWith(grade) ? type : grade + " " + type; }
+
         String line() {
-            return name + (realName ? "" : " ※") + "  [" + grade + " " + type + "]\n"
+            return name + (realName ? "" : " ※") + "  [" + kind() + "]\n"
                 + (rate > 0 ? "초당 약 " + n(dps()) : "한 번에 " + (simple ? "" : "최대 ") + n(hit()))
                 + " · " + (energy == 0 ? "에너지 안 씀" : "에너지 1당 " + n(perEnergy()));
         }
@@ -77,7 +80,7 @@ final class Weapons {
 
     /** 무기 하나의 상세 분석. */
     static String detail(Weapon w, List<Weapon> all) {
-        StringBuilder s = new StringBuilder(w.grade() + " " + w.type() + "\n\n■ 기본 숫자\n");
+        StringBuilder s = new StringBuilder(w.kind() + "\n\n■ 기본 숫자\n");
         s.append("한 발 피해: ").append(n(w.low())).append(w.high() > w.low() ? "~" + n(w.high()) : "");
         if (w.shots() > 1) s.append("  × ").append(n(w.shots())).append("발");
         s.append("\n에너지: ").append(w.energy() == 0 ? "안 씀" : (w.energyLow() < w.energy() ? n(w.energyLow()) + "~" : "") + n(w.energy()));

@@ -61,6 +61,7 @@ public class WeaponsActivity extends Activity {
         count = text(box, "", 13);
         list = new ListView(this);
         box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        refresh(); // 첫 선택 이벤트를 기다리는 동안 목록이 비어 보이지 않게
         setContentView(root);
 
         query.addTextChangedListener(new TextWatcher() {
